@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+import "nanopb.proto";
+
+package proto_automations;
+
+// Minimal descriptor subset for dynamic decode (not google.protobuf.descriptor.proto).
+
+enum ScalarKind {
+  SCALAR_KIND_BOOL = 0;
+  SCALAR_KIND_INT64 = 1;
+  SCALAR_KIND_UINT64 = 2;
+  SCALAR_KIND_DOUBLE = 3;
+  SCALAR_KIND_STRING = 4;
+  SCALAR_KIND_BYTES = 5;
+  SCALAR_KIND_MESSAGE = 6;
+}
+
+message FieldDescriptor {
+  uint32 tag = 1;
+  string name = 2 [(nanopb).max_size = 64];
+  ScalarKind kind = 3;
+  bool repeated = 4;
+  uint32 nested_msg_id = 5; // when kind == MESSAGE
+}
+
+message MessageDescriptor {
+  uint32 id = 1;
+  string name = 2 [(nanopb).max_size = 64];
+  repeated FieldDescriptor fields = 3 [(nanopb).max_count = 32];
+}
+
+// Scalars + raw nested wire (no recursive submessages in this schema).
+message ScalarConst {
+  oneof kind {
+    bool v_bool = 1;
+    int64 v_int64 = 2;
+    uint64 v_uint64 = 3;
+    double v_double = 4;
+    string v_string = 5 [(nanopb).max_size = 256];
+    bytes v_bytes = 6 [(nanopb).max_size = 256];
+    bytes nested_wire = 7 [(nanopb).max_size = 256]; // length-delimited payload for MESSAGE fields
+  }
+}
+
+message FieldAssign {
+  repeated uint32 path = 1 [(nanopb).max_count = 16];
+  optional ScalarConst value = 2;
+}
+
+enum ExprKind {
+  EXPR_KIND_FIELD_REF = 0;
+  EXPR_KIND_CONST = 1;
+  EXPR_KIND_CMP = 2;
+  EXPR_KIND_LOGIC = 3;
+  EXPR_KIND_ARITH = 4;
+  EXPR_KIND_EDGE = 5;
+  EXPR_KIND_FOR_DURATION = 6;
+  EXPR_KIND_WINDOW = 7;
+  EXPR_KIND_NAMED_REF = 8;
+}
+
+enum CmpOp {
+  CMP_OP_EQ = 0;
+  CMP_OP_NE = 1;
+  CMP_OP_LT = 2;
+  CMP_OP_LE = 3;
+  CMP_OP_GT = 4;
+  CMP_OP_GE = 5;
+}
+
+enum LogicOp {
+  LOGIC_OP_AND = 0;
+  LOGIC_OP_OR = 1;
+  LOGIC_OP_NOT = 2;
+}
+
+enum ArithOp {
+  ARITH_OP_ADD = 0;
+  ARITH_OP_SUB = 1;
+  ARITH_OP_MUL = 2;
+  ARITH_OP_DIV = 3;
+  ARITH_OP_MOD = 4;
+}
+
+enum EdgeKind {
+  EDGE_KIND_RISING = 0;
+  EDGE_KIND_FALLING = 1;
+  EDGE_KIND_CHANGED = 2;
+}
+
+enum AggrKind {
+  AGGR_KIND_MIN = 0;
+  AGGR_KIND_MAX = 1;
+  AGGR_KIND_AVG = 2;
+  AGGR_KIND_COUNT = 3;
+  AGGR_KIND_SUM = 4;
+}
+
+message ExprNode {
+  ExprKind kind = 1;
+
+  repeated uint32 field_path = 2 [(nanopb).max_count = 16];
+
+  optional ScalarConst const_value = 4;
+
+  CmpOp cmp_op = 5;
+  LogicOp logic_op = 6;
+  ArithOp arith_op = 7;
+  EdgeKind edge_kind = 8;
+  AggrKind aggr_kind = 9;
+
+  repeated uint32 child_indices = 10 [(nanopb).max_count = 8];
+
+  uint64 duration_ms = 11;
+  uint64 window_ms = 12;
+
+  string named_ref = 13 [(nanopb).max_size = 64];
+}
+
+message NamedExpr {
+  string name = 1 [(nanopb).max_size = 64];
+  uint32 root_node = 2;
+}
+
+enum FireMode {
+  FIRE_MODE_EDGE = 0;
+  FIRE_MODE_LEVEL = 1;
+}
+
+message CallHandlerAction {
+  string name = 1 [(nanopb).max_size = 64];
+  repeated ScalarConst args = 2 [(nanopb).max_count = 8];
+}
+
+message EmitMessageAction {
+  uint32 message_id = 1;
+  repeated FieldAssign assigns = 2 [(nanopb).max_count = 16];
+}
+
+message SetStateAction {
+  repeated uint32 path = 1 [(nanopb).max_count = 16];
+  uint32 value_expr = 2;
+}
+
+message Action {
+  oneof kind {
+    CallHandlerAction call_handler = 1;
+    EmitMessageAction emit_message = 2;
+    SetStateAction set_state = 3;
+  }
+}
+
+message Trigger {
+  uint32 condition_root = 1;
+  repeated Action actions = 2 [(nanopb).max_count = 16];
+  FireMode fire_mode = 3;
+  uint64 min_interval_ms = 4;
+}
+
+message AutomationSpec {
+  repeated MessageDescriptor messages = 1 [(nanopb).max_count = 16];
+  uint32 root_msg_id = 2;
+  repeated ExprNode expr_nodes = 3 [(nanopb).max_count = 128];
+  repeated NamedExpr named_exprs = 4 [(nanopb).max_count = 32];
+  repeated Trigger triggers = 5 [(nanopb).max_count = 32];
+}

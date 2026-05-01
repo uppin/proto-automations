@@ -1,0 +1,105 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "proto_automations/engine.hpp"
+
+#include "test_helpers.hpp"
+
+#include <cstring>
+
+using namespace proto_automations;
+using namespace proto_automations::test;
+
+TEST_CASE("Trigger EDGE fires on condition rising edge") {
+    proto_automations_AutomationSpec s = proto_automations_AutomationSpec_init_zero;
+    s.messages_count = 1;
+    s.messages[0].id = 1;
+    s.messages[0].fields_count = 1;
+    s.messages[0].fields[0].tag = 1;
+    s.messages[0].fields[0].kind = proto_automations_ScalarKind_SCALAR_KIND_BOOL;
+    s.root_msg_id = 1;
+
+    s.expr_nodes_count = 1;
+    s.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+    s.expr_nodes[0].field_path_count = 1;
+    s.expr_nodes[0].field_path[0] = 1;
+
+    s.triggers_count = 1;
+    s.triggers[0].condition_root = 0;
+    s.triggers[0].fire_mode = proto_automations_FireMode_FIRE_MODE_EDGE;
+    s.triggers[0].actions_count = 1;
+    s.triggers[0].actions[0].which_kind = proto_automations_Action_call_handler_tag;
+    std::strncpy(s.triggers[0].actions[0].kind.call_handler.name, "hop",
+                 sizeof(s.triggers[0].actions[0].kind.call_handler.name));
+
+    std::vector<std::uint8_t> blob;
+    REQUIRE(test::encode_spec(s, blob));
+
+    FakeClock clk;
+    FakeHandlers handlers;
+    Engine eng;
+    eng.set_clock(&clk);
+    eng.set_handlers(&handlers);
+
+    std::string err;
+    REQUIRE(eng.load_spec(blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+
+    std::vector<std::uint8_t> pfalse;
+    test::append_tag(pfalse, 1, 0);
+    test::append_varint(pfalse, 0);
+    eng.on_message(1, pfalse.data(), pfalse.size());
+    REQUIRE(handlers.calls["hop"] == 0);
+
+    std::vector<std::uint8_t> ptrue;
+    test::append_tag(ptrue, 1, 0);
+    test::append_varint(ptrue, 1);
+    eng.on_message(1, ptrue.data(), ptrue.size());
+    REQUIRE(handlers.calls["hop"] == 1);
+
+    eng.on_message(1, ptrue.data(), ptrue.size());
+    REQUIRE(handlers.calls["hop"] == 1);
+}
+
+TEST_CASE("min_interval_ms rate limits LEVEL trigger") {
+    proto_automations_AutomationSpec s = proto_automations_AutomationSpec_init_zero;
+    s.messages_count = 1;
+    s.messages[0].id = 1;
+    s.messages[0].fields_count = 1;
+    s.messages[0].fields[0].tag = 1;
+    s.messages[0].fields[0].kind = proto_automations_ScalarKind_SCALAR_KIND_BOOL;
+    s.root_msg_id = 1;
+
+    s.expr_nodes_count = 1;
+    s.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_CONST;
+    s.expr_nodes[0].has_const_value = true;
+    s.expr_nodes[0].const_value.which_kind = proto_automations_ScalarConst_v_bool_tag;
+    s.expr_nodes[0].const_value.kind.v_bool = true;
+
+    s.triggers_count = 1;
+    s.triggers[0].condition_root = 0;
+    s.triggers[0].fire_mode = proto_automations_FireMode_FIRE_MODE_LEVEL;
+    s.triggers[0].min_interval_ms = 100;
+    s.triggers[0].actions_count = 1;
+    s.triggers[0].actions[0].which_kind = proto_automations_Action_call_handler_tag;
+    std::strncpy(s.triggers[0].actions[0].kind.call_handler.name, "tick",
+                 sizeof(s.triggers[0].actions[0].kind.call_handler.name));
+
+    std::vector<std::uint8_t> blob;
+    REQUIRE(test::encode_spec(s, blob));
+
+    FakeClock clk;
+    FakeHandlers handlers;
+    Engine eng;
+    eng.set_clock(&clk);
+    eng.set_handlers(&handlers);
+    std::string err;
+    REQUIRE(eng.load_spec(blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+
+    eng.tick();
+    REQUIRE(handlers.calls["tick"] == 1);
+    clk.t = 50;
+    eng.tick();
+    REQUIRE(handlers.calls["tick"] == 1);
+    clk.t = 150;
+    eng.tick();
+    REQUIRE(handlers.calls["tick"] == 2);
+}

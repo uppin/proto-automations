@@ -1,0 +1,17 @@
+{
+  "name": "proto_automations",
+  "version": "0.1.0",
+  "description": "Nanopb-backed protobuf automation engine (hexagonal core + Arduino facade)",
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32"],
+  "build": {
+    "srcFilter": "+<src/*.cpp> +<core/src/*.cpp> +<generated/automation_spec.pb.c>",
+    "flags": [
+      "-Isrc",
+      "-Icore/include",
+      "-Igenerated",
+      "-DPB_FIELD_32BIT",
+      "-std=gnu++17"
+    ]
+  }
+}

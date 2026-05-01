@@ -1,0 +1,27 @@
+#pragma once
+
+#include "automation_spec.pb.h"
+#include "proto_automations/decoder.hpp"
+#include "proto_automations/value.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+
+namespace proto_automations {
+
+struct LoadedSpec {
+    proto_automations_AutomationSpec spec{};
+    DecoderTable table;
+    std::unordered_map<std::string, std::uint32_t> named_roots;
+
+    bool decode_from(const std::uint8_t* data, std::size_t len, std::string& err);
+    bool validate(std::string& err) const;
+    void rebuild_named_map();
+    void rebuild_decoder_table();
+};
+
+Value value_from_scalar_pb(const proto_automations_ScalarConst& c);
+
+} // namespace proto_automations

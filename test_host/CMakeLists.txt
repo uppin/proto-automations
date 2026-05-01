@@ -1,0 +1,53 @@
+cmake_minimum_required(VERSION 3.16)
+project(proto_automations_tests CXX C)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_library(nanopb STATIC
+  ../lib/proto_automations/third_party/nanopb/pb_common.c
+  ../lib/proto_automations/third_party/nanopb/pb_decode.c
+  ../lib/proto_automations/third_party/nanopb/pb_encode.c
+)
+target_include_directories(nanopb PUBLIC ../lib/proto_automations/third_party/nanopb)
+target_compile_definitions(nanopb PUBLIC PB_FIELD_32BIT)
+
+add_library(proto_automations_core STATIC
+  ../lib/proto_automations/generated/automation_spec.pb.c
+  ../lib/proto_automations/core/src/value.cpp
+  ../lib/proto_automations/core/src/state_tree.cpp
+  ../lib/proto_automations/core/src/decoder.cpp
+  ../lib/proto_automations/core/src/encoder.cpp
+  ../lib/proto_automations/core/src/loaded_spec.cpp
+  ../lib/proto_automations/core/src/evaluator.cpp
+  ../lib/proto_automations/core/src/trigger_dispatcher.cpp
+  ../lib/proto_automations/core/src/engine.cpp
+)
+target_include_directories(proto_automations_core PUBLIC
+  ../lib/proto_automations/core/include
+  ../lib/proto_automations/generated
+)
+target_link_libraries(proto_automations_core PUBLIC nanopb)
+target_compile_definitions(proto_automations_core PUBLIC PB_FIELD_32BIT)
+
+include(FetchContent)
+FetchContent_Declare(
+  Catch2
+  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+  GIT_TAG v3.5.2
+)
+FetchContent_MakeAvailable(Catch2)
+
+add_executable(unit_tests
+  tests/test_value.cpp
+  tests/test_decoder.cpp
+  tests/test_state_tree.cpp
+  tests/test_expr_basic.cpp
+  tests/test_expr_edge_duration_window.cpp
+  tests/test_triggers.cpp
+  tests/test_hot_reload.cpp
+)
+target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
+
+include(CTest)
+add_test(NAME unit_tests COMMAND unit_tests)

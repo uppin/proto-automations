@@ -1,0 +1,63 @@
+#pragma once
+
+#include "proto_automations/engine.hpp"
+#include "proto_automations/loaded_spec.hpp"
+#include "proto_automations/ports.hpp"
+
+#include <pb_encode.h>
+
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace proto_automations::test {
+
+inline void append_varint(std::vector<std::uint8_t>& o, std::uint64_t v) {
+    while (v >= 0x80) {
+        o.push_back(static_cast<std::uint8_t>((v & 0x7F) | 0x80));
+        v >>= 7;
+    }
+    o.push_back(static_cast<std::uint8_t>(v));
+}
+
+inline void append_tag(std::vector<std::uint8_t>& o, std::uint32_t field_num, int wire_type) {
+    append_varint(o, (static_cast<std::uint64_t>(field_num) << 3) | static_cast<unsigned>(wire_type & 7));
+}
+
+inline bool encode_spec(const proto_automations_AutomationSpec& spec, std::vector<std::uint8_t>& out) {
+    std::vector<std::uint8_t> buf(65536);
+    pb_ostream_t stream = pb_ostream_from_buffer(buf.data(), buf.size());
+    if (!pb_encode(&stream, proto_automations_AutomationSpec_fields, &spec))
+        return false;
+    out.assign(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(stream.bytes_written));
+    return true;
+}
+
+struct FakeClock final : IClock {
+    mutable std::uint64_t t = 0;
+    std::uint64_t now_ms() const override { return t; }
+};
+
+struct FakeHandlers final : IHandlerRegistry {
+    std::map<std::string, int> calls;
+    bool call(const char* name, const Value* args, std::size_t arg_count) override {
+        (void)args;
+        (void)arg_count;
+        calls[name]++;
+        return true;
+    }
+};
+
+struct FakeEmit final : IEmitSink {
+    struct Rec {
+        std::uint32_t id = 0;
+        std::vector<std::uint8_t> data;
+    };
+    std::vector<Rec> records;
+    void emit(std::uint32_t message_id, const std::uint8_t* data, std::size_t len) override {
+        records.push_back({message_id, std::vector<std::uint8_t>(data, data + len)});
+    }
+};
+
+} // namespace proto_automations::test
