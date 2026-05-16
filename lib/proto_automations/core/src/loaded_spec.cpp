@@ -7,6 +7,26 @@
 
 namespace proto_automations {
 
+LoadedSpec::~LoadedSpec() {
+    pb_release(proto_automations_AutomationSpec_fields, &spec);
+}
+
+LoadedSpec::LoadedSpec(LoadedSpec&& o) noexcept
+    : spec(o.spec), table(std::move(o.table)), named_roots(std::move(o.named_roots)) {
+    memset(&o.spec, 0, sizeof(o.spec));
+}
+
+LoadedSpec& LoadedSpec::operator=(LoadedSpec&& o) noexcept {
+    if (this != &o) {
+        pb_release(proto_automations_AutomationSpec_fields, &spec);
+        spec = o.spec;
+        table = std::move(o.table);
+        named_roots = std::move(o.named_roots);
+        memset(&o.spec, 0, sizeof(o.spec));
+    }
+    return *this;
+}
+
 Value value_from_scalar_pb(const proto_automations_ScalarConst& c) {
     switch (static_cast<int>(c.which_kind)) {
     case proto_automations_ScalarConst_v_bool_tag:
@@ -18,14 +38,16 @@ Value value_from_scalar_pb(const proto_automations_ScalarConst& c) {
     case proto_automations_ScalarConst_v_double_tag:
         return Value::Double(c.kind.v_double);
     case proto_automations_ScalarConst_v_string_tag:
-        return Value::String(std::string(c.kind.v_string));
+        return Value::String(c.kind.v_string ? std::string(c.kind.v_string) : std::string());
     case proto_automations_ScalarConst_v_bytes_tag: {
-        const auto& b = c.kind.v_bytes;
-        return Value::Bytes(std::vector<std::uint8_t>(b.bytes, b.bytes + b.size));
+        auto* b = c.kind.v_bytes;
+        if (!b) return Value::Bytes({});
+        return Value::Bytes(std::vector<std::uint8_t>(b->bytes, b->bytes + b->size));
     }
     case proto_automations_ScalarConst_nested_wire_tag: {
-        const auto& b = c.kind.nested_wire;
-        return Value::Bytes(std::vector<std::uint8_t>(b.bytes, b.bytes + b.size));
+        auto* b = c.kind.nested_wire;
+        if (!b) return Value::Bytes({});
+        return Value::Bytes(std::vector<std::uint8_t>(b->bytes, b->bytes + b->size));
     }
     default:
         return Value::Bool(false);
@@ -35,9 +57,9 @@ Value value_from_scalar_pb(const proto_automations_ScalarConst& c) {
 void LoadedSpec::rebuild_named_map() {
     named_roots.clear();
     for (pb_size_t i = 0; i < spec.named_exprs_count; ++i) {
-        const char* n = spec.named_exprs[i].name;
-        if (n && n[0] != '\0')
-            named_roots[n] = spec.named_exprs[i].root_node;
+        const auto& ne = spec.named_exprs[i];
+        if (ne.name && ne.name[0] != '\0')
+            named_roots[ne.name] = ne.root_node;
     }
 }
 
@@ -61,6 +83,7 @@ void LoadedSpec::rebuild_decoder_table() {
 }
 
 bool LoadedSpec::decode_from(const std::uint8_t* data, std::size_t len, std::string& err) {
+    pb_release(proto_automations_AutomationSpec_fields, &spec);
     memset(&spec, 0, sizeof(spec));
     pb_istream_t stream = pb_istream_from_buffer(data, len);
     if (!pb_decode(&stream, proto_automations_AutomationSpec_fields, &spec)) {
@@ -138,7 +161,7 @@ bool LoadedSpec::validate(std::string& err) const {
             }
             break;
         case proto_automations_ExprKind_EXPR_KIND_NAMED_REF:
-            if (n.named_ref[0] == '\0') {
+            if (!n.named_ref || n.named_ref[0] == '\0') {
                 err = "empty NAMED_REF";
                 return false;
             }

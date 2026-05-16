@@ -1,7 +1,5 @@
 syntax = "proto3";
 
-import "nanopb.proto";
-
 package proto_automations;
 
 // Minimal descriptor subset for dynamic decode (not google.protobuf.descriptor.proto).
@@ -18,7 +16,7 @@ enum ScalarKind {
 
 message FieldDescriptor {
   uint32 tag = 1;
-  string name = 2 [(nanopb).max_size = 64];
+  string name = 2;
   ScalarKind kind = 3;
   bool repeated = 4;
   uint32 nested_msg_id = 5; // when kind == MESSAGE
@@ -26,8 +24,8 @@ message FieldDescriptor {
 
 message MessageDescriptor {
   uint32 id = 1;
-  string name = 2 [(nanopb).max_size = 64];
-  repeated FieldDescriptor fields = 3 [(nanopb).max_count = 32];
+  string name = 2;
+  repeated FieldDescriptor fields = 3;
 }
 
 // Scalars + raw nested wire (no recursive submessages in this schema).
@@ -37,14 +35,14 @@ message ScalarConst {
     int64 v_int64 = 2;
     uint64 v_uint64 = 3;
     double v_double = 4;
-    string v_string = 5 [(nanopb).max_size = 256];
-    bytes v_bytes = 6 [(nanopb).max_size = 256];
-    bytes nested_wire = 7 [(nanopb).max_size = 256]; // length-delimited payload for MESSAGE fields
+    string v_string = 5;
+    bytes v_bytes = 6;
+    bytes nested_wire = 7; // length-delimited payload for MESSAGE fields
   }
 }
 
 message FieldAssign {
-  repeated uint32 path = 1 [(nanopb).max_count = 16];
+  repeated uint32 path = 1;
   optional ScalarConst value = 2;
 }
 
@@ -100,7 +98,7 @@ enum AggrKind {
 message ExprNode {
   ExprKind kind = 1;
 
-  repeated uint32 field_path = 2 [(nanopb).max_count = 16];
+  repeated uint32 field_path = 2;
 
   optional ScalarConst const_value = 4;
 
@@ -110,16 +108,16 @@ message ExprNode {
   EdgeKind edge_kind = 8;
   AggrKind aggr_kind = 9;
 
-  repeated uint32 child_indices = 10 [(nanopb).max_count = 8];
+  repeated uint32 child_indices = 10;
 
   uint64 duration_ms = 11;
   uint64 window_ms = 12;
 
-  string named_ref = 13 [(nanopb).max_size = 64];
+  string named_ref = 13;
 }
 
 message NamedExpr {
-  string name = 1 [(nanopb).max_size = 64];
+  string name = 1;
   uint32 root_node = 2;
 }
 
@@ -129,17 +127,17 @@ enum FireMode {
 }
 
 message CallHandlerAction {
-  string name = 1 [(nanopb).max_size = 64];
-  repeated ScalarConst args = 2 [(nanopb).max_count = 8];
+  string name = 1;
+  repeated ScalarConst args = 2;
 }
 
 message EmitMessageAction {
   uint32 message_id = 1;
-  repeated FieldAssign assigns = 2 [(nanopb).max_count = 16];
+  repeated FieldAssign assigns = 2;
 }
 
 message SetStateAction {
-  repeated uint32 path = 1 [(nanopb).max_count = 16];
+  repeated uint32 path = 1;
   uint32 value_expr = 2;
 }
 
@@ -153,15 +151,15 @@ message Action {
 
 message Trigger {
   uint32 condition_root = 1;
-  repeated Action actions = 2 [(nanopb).max_count = 16];
+  repeated Action actions = 2;
   FireMode fire_mode = 3;
   uint64 min_interval_ms = 4;
 }
 
 message AutomationSpec {
-  repeated MessageDescriptor messages = 1 [(nanopb).max_count = 16];
+  repeated MessageDescriptor messages = 1;
   uint32 root_msg_id = 2;
-  repeated ExprNode expr_nodes = 3 [(nanopb).max_count = 128];
-  repeated NamedExpr named_exprs = 4 [(nanopb).max_count = 32];
-  repeated Trigger triggers = 5 [(nanopb).max_count = 32];
+  repeated ExprNode expr_nodes = 3;
+  repeated NamedExpr named_exprs = 4;
+  repeated Trigger triggers = 5;
 }

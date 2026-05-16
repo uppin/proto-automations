@@ -6,47 +6,40 @@
 #error Regenerate this file with the current version of nanopb generator.
 #endif
 
-
-/* The following messages exceed 64kB in size: proto_automations_Trigger, proto_automations_AutomationSpec */
-
-/* The PB_FIELD_32BIT compilation option must be defined to support messages that exceed 64 kB in size. */
-#ifndef PB_FIELD_32BIT
-#error Enable PB_FIELD_32BIT to support messages exceeding 64kB in size: proto_automations_Trigger, proto_automations_AutomationSpec
-#endif
 PB_BIND(proto_automations_FieldDescriptor, proto_automations_FieldDescriptor, AUTO)
 
 
-PB_BIND(proto_automations_MessageDescriptor, proto_automations_MessageDescriptor, 2)
+PB_BIND(proto_automations_MessageDescriptor, proto_automations_MessageDescriptor, AUTO)
 
 
-PB_BIND(proto_automations_ScalarConst, proto_automations_ScalarConst, 2)
+PB_BIND(proto_automations_ScalarConst, proto_automations_ScalarConst, AUTO)
 
 
-PB_BIND(proto_automations_FieldAssign, proto_automations_FieldAssign, 2)
+PB_BIND(proto_automations_FieldAssign, proto_automations_FieldAssign, AUTO)
 
 
-PB_BIND(proto_automations_ExprNode, proto_automations_ExprNode, 2)
+PB_BIND(proto_automations_ExprNode, proto_automations_ExprNode, AUTO)
 
 
 PB_BIND(proto_automations_NamedExpr, proto_automations_NamedExpr, AUTO)
 
 
-PB_BIND(proto_automations_CallHandlerAction, proto_automations_CallHandlerAction, 2)
+PB_BIND(proto_automations_CallHandlerAction, proto_automations_CallHandlerAction, AUTO)
 
 
-PB_BIND(proto_automations_EmitMessageAction, proto_automations_EmitMessageAction, 4)
+PB_BIND(proto_automations_EmitMessageAction, proto_automations_EmitMessageAction, AUTO)
 
 
 PB_BIND(proto_automations_SetStateAction, proto_automations_SetStateAction, AUTO)
 
 
-PB_BIND(proto_automations_Action, proto_automations_Action, 4)
+PB_BIND(proto_automations_Action, proto_automations_Action, AUTO)
 
 
-PB_BIND(proto_automations_Trigger, proto_automations_Trigger, 4)
+PB_BIND(proto_automations_Trigger, proto_automations_Trigger, AUTO)
 
 
-PB_BIND(proto_automations_AutomationSpec, proto_automations_AutomationSpec, 4)
+PB_BIND(proto_automations_AutomationSpec, proto_automations_AutomationSpec, AUTO)
 
 
 

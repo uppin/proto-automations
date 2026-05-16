@@ -251,6 +251,10 @@ EvalValue eval_node(std::uint32_t idx, const LoadedSpec& spec, const StateTree& 
     case proto_automations_ExprKind_EXPR_KIND_CONST:
         return from_scalar(n.const_value);
     case proto_automations_ExprKind_EXPR_KIND_NAMED_REF: {
+        if (!n.named_ref) {
+            err = "named ref null";
+            return EvalValue::invalid();
+        }
         auto it = spec.named_roots.find(n.named_ref);
         if (it == spec.named_roots.end()) {
             err = "named ref missing";

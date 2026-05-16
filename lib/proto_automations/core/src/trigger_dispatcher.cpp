@@ -52,7 +52,7 @@ void TriggerDispatcher::dispatch(const LoadedSpec& spec, ExprEvaluator& eval, St
                 args.reserve(ch.args_count);
                 for (pb_size_t k = 0; k < ch.args_count; ++k)
                     args.push_back(value_from_scalar_pb(ch.args[k]));
-                if (handlers)
+                if (handlers && ch.name)
                     handlers->call(ch.name, args.data(), args.size());
             } else if (ac.which_kind == proto_automations_Action_emit_message_tag) {
                 const auto& em = ac.kind.emit_message;

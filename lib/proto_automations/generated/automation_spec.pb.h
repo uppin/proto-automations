@@ -77,7 +77,7 @@ typedef enum _proto_automations_FireMode {
 /* Struct definitions */
 typedef struct _proto_automations_FieldDescriptor {
     uint32_t tag;
-    char name[64];
+    char *name;
     proto_automations_ScalarKind kind;
     bool repeated;
     uint32_t nested_msg_id; /* when kind == MESSAGE */
@@ -85,13 +85,11 @@ typedef struct _proto_automations_FieldDescriptor {
 
 typedef struct _proto_automations_MessageDescriptor {
     uint32_t id;
-    char name[64];
+    char *name;
     pb_size_t fields_count;
-    proto_automations_FieldDescriptor fields[32];
+    struct _proto_automations_FieldDescriptor *fields;
 } proto_automations_MessageDescriptor;
 
-typedef PB_BYTES_ARRAY_T(256) proto_automations_ScalarConst_v_bytes_t;
-typedef PB_BYTES_ARRAY_T(256) proto_automations_ScalarConst_nested_wire_t;
 /* Scalars + raw nested wire (no recursive submessages in this schema). */
 typedef struct _proto_automations_ScalarConst {
     pb_size_t which_kind;
@@ -100,15 +98,15 @@ typedef struct _proto_automations_ScalarConst {
         int64_t v_int64;
         uint64_t v_uint64;
         double v_double;
-        char v_string[256];
-        proto_automations_ScalarConst_v_bytes_t v_bytes;
-        proto_automations_ScalarConst_nested_wire_t nested_wire; /* length-delimited payload for MESSAGE fields */
+        char *v_string;
+        pb_bytes_array_t *v_bytes;
+        pb_bytes_array_t *nested_wire; /* length-delimited payload for MESSAGE fields */
     } kind;
 } proto_automations_ScalarConst;
 
 typedef struct _proto_automations_FieldAssign {
     pb_size_t path_count;
-    uint32_t path[16];
+    uint32_t *path;
     bool has_value;
     proto_automations_ScalarConst value;
 } proto_automations_FieldAssign;
@@ -116,7 +114,7 @@ typedef struct _proto_automations_FieldAssign {
 typedef struct _proto_automations_ExprNode {
     proto_automations_ExprKind kind;
     pb_size_t field_path_count;
-    uint32_t field_path[16];
+    uint32_t *field_path;
     bool has_const_value;
     proto_automations_ScalarConst const_value;
     proto_automations_CmpOp cmp_op;
@@ -125,32 +123,32 @@ typedef struct _proto_automations_ExprNode {
     proto_automations_EdgeKind edge_kind;
     proto_automations_AggrKind aggr_kind;
     pb_size_t child_indices_count;
-    uint32_t child_indices[8];
+    uint32_t *child_indices;
     uint64_t duration_ms;
     uint64_t window_ms;
-    char named_ref[64];
+    char *named_ref;
 } proto_automations_ExprNode;
 
 typedef struct _proto_automations_NamedExpr {
-    char name[64];
+    char *name;
     uint32_t root_node;
 } proto_automations_NamedExpr;
 
 typedef struct _proto_automations_CallHandlerAction {
-    char name[64];
+    char *name;
     pb_size_t args_count;
-    proto_automations_ScalarConst args[8];
+    struct _proto_automations_ScalarConst *args;
 } proto_automations_CallHandlerAction;
 
 typedef struct _proto_automations_EmitMessageAction {
     uint32_t message_id;
     pb_size_t assigns_count;
-    proto_automations_FieldAssign assigns[16];
+    struct _proto_automations_FieldAssign *assigns;
 } proto_automations_EmitMessageAction;
 
 typedef struct _proto_automations_SetStateAction {
     pb_size_t path_count;
-    uint32_t path[16];
+    uint32_t *path;
     uint32_t value_expr;
 } proto_automations_SetStateAction;
 
@@ -166,21 +164,21 @@ typedef struct _proto_automations_Action {
 typedef struct _proto_automations_Trigger {
     uint32_t condition_root;
     pb_size_t actions_count;
-    proto_automations_Action actions[16];
+    struct _proto_automations_Action *actions;
     proto_automations_FireMode fire_mode;
     uint64_t min_interval_ms;
 } proto_automations_Trigger;
 
 typedef struct _proto_automations_AutomationSpec {
     pb_size_t messages_count;
-    proto_automations_MessageDescriptor messages[16];
+    struct _proto_automations_MessageDescriptor *messages;
     uint32_t root_msg_id;
     pb_size_t expr_nodes_count;
-    proto_automations_ExprNode expr_nodes[128];
+    struct _proto_automations_ExprNode *expr_nodes;
     pb_size_t named_exprs_count;
-    proto_automations_NamedExpr named_exprs[32];
+    struct _proto_automations_NamedExpr *named_exprs;
     pb_size_t triggers_count;
-    proto_automations_Trigger triggers[32];
+    struct _proto_automations_Trigger *triggers;
 } proto_automations_AutomationSpec;
 
 
@@ -243,30 +241,30 @@ extern "C" {
 
 
 /* Initializer values for message structs */
-#define proto_automations_FieldDescriptor_init_default {0, "", _proto_automations_ScalarKind_MIN, 0, 0}
-#define proto_automations_MessageDescriptor_init_default {0, "", 0, {proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default, proto_automations_FieldDescriptor_init_default}}
+#define proto_automations_FieldDescriptor_init_default {0, NULL, _proto_automations_ScalarKind_MIN, 0, 0}
+#define proto_automations_MessageDescriptor_init_default {0, NULL, 0, NULL}
 #define proto_automations_ScalarConst_init_default {0, {0}}
-#define proto_automations_FieldAssign_init_default {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, proto_automations_ScalarConst_init_default}
-#define proto_automations_ExprNode_init_default  {_proto_automations_ExprKind_MIN, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, proto_automations_ScalarConst_init_default, _proto_automations_CmpOp_MIN, _proto_automations_LogicOp_MIN, _proto_automations_ArithOp_MIN, _proto_automations_EdgeKind_MIN, _proto_automations_AggrKind_MIN, 0, {0, 0, 0, 0, 0, 0, 0, 0}, 0, 0, ""}
-#define proto_automations_NamedExpr_init_default {"", 0}
-#define proto_automations_CallHandlerAction_init_default {"", 0, {proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default, proto_automations_ScalarConst_init_default}}
-#define proto_automations_EmitMessageAction_init_default {0, 0, {proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default, proto_automations_FieldAssign_init_default}}
-#define proto_automations_SetStateAction_init_default {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 0}
+#define proto_automations_FieldAssign_init_default {0, NULL, false, proto_automations_ScalarConst_init_default}
+#define proto_automations_ExprNode_init_default  {_proto_automations_ExprKind_MIN, 0, NULL, false, proto_automations_ScalarConst_init_default, _proto_automations_CmpOp_MIN, _proto_automations_LogicOp_MIN, _proto_automations_ArithOp_MIN, _proto_automations_EdgeKind_MIN, _proto_automations_AggrKind_MIN, 0, NULL, 0, 0, NULL}
+#define proto_automations_NamedExpr_init_default {NULL, 0}
+#define proto_automations_CallHandlerAction_init_default {NULL, 0, NULL}
+#define proto_automations_EmitMessageAction_init_default {0, 0, NULL}
+#define proto_automations_SetStateAction_init_default {0, NULL, 0}
 #define proto_automations_Action_init_default    {0, {proto_automations_CallHandlerAction_init_default}}
-#define proto_automations_Trigger_init_default   {0, 0, {proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default, proto_automations_Action_init_default}, _proto_automations_FireMode_MIN, 0}
-#define proto_automations_AutomationSpec_init_default {0, {proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default, proto_automations_MessageDescriptor_init_default}, 0, 0, {proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default, proto_automations_ExprNode_init_default}, 0, {proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default, proto_automations_NamedExpr_init_default}, 0, {proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default, proto_automations_Trigger_init_default}}
-#define proto_automations_FieldDescriptor_init_zero {0, "", _proto_automations_ScalarKind_MIN, 0, 0}
-#define proto_automations_MessageDescriptor_init_zero {0, "", 0, {proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero, proto_automations_FieldDescriptor_init_zero}}
+#define proto_automations_Trigger_init_default   {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
+#define proto_automations_AutomationSpec_init_default {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL}
+#define proto_automations_FieldDescriptor_init_zero {0, NULL, _proto_automations_ScalarKind_MIN, 0, 0}
+#define proto_automations_MessageDescriptor_init_zero {0, NULL, 0, NULL}
 #define proto_automations_ScalarConst_init_zero  {0, {0}}
-#define proto_automations_FieldAssign_init_zero  {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, proto_automations_ScalarConst_init_zero}
-#define proto_automations_ExprNode_init_zero     {_proto_automations_ExprKind_MIN, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, proto_automations_ScalarConst_init_zero, _proto_automations_CmpOp_MIN, _proto_automations_LogicOp_MIN, _proto_automations_ArithOp_MIN, _proto_automations_EdgeKind_MIN, _proto_automations_AggrKind_MIN, 0, {0, 0, 0, 0, 0, 0, 0, 0}, 0, 0, ""}
-#define proto_automations_NamedExpr_init_zero    {"", 0}
-#define proto_automations_CallHandlerAction_init_zero {"", 0, {proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero, proto_automations_ScalarConst_init_zero}}
-#define proto_automations_EmitMessageAction_init_zero {0, 0, {proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero, proto_automations_FieldAssign_init_zero}}
-#define proto_automations_SetStateAction_init_zero {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 0}
+#define proto_automations_FieldAssign_init_zero  {0, NULL, false, proto_automations_ScalarConst_init_zero}
+#define proto_automations_ExprNode_init_zero     {_proto_automations_ExprKind_MIN, 0, NULL, false, proto_automations_ScalarConst_init_zero, _proto_automations_CmpOp_MIN, _proto_automations_LogicOp_MIN, _proto_automations_ArithOp_MIN, _proto_automations_EdgeKind_MIN, _proto_automations_AggrKind_MIN, 0, NULL, 0, 0, NULL}
+#define proto_automations_NamedExpr_init_zero    {NULL, 0}
+#define proto_automations_CallHandlerAction_init_zero {NULL, 0, NULL}
+#define proto_automations_EmitMessageAction_init_zero {0, 0, NULL}
+#define proto_automations_SetStateAction_init_zero {0, NULL, 0}
 #define proto_automations_Action_init_zero       {0, {proto_automations_CallHandlerAction_init_zero}}
-#define proto_automations_Trigger_init_zero      {0, 0, {proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero, proto_automations_Action_init_zero}, _proto_automations_FireMode_MIN, 0}
-#define proto_automations_AutomationSpec_init_zero {0, {proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero, proto_automations_MessageDescriptor_init_zero}, 0, 0, {proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero, proto_automations_ExprNode_init_zero}, 0, {proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero, proto_automations_NamedExpr_init_zero}, 0, {proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero, proto_automations_Trigger_init_zero}}
+#define proto_automations_Trigger_init_zero      {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
+#define proto_automations_AutomationSpec_init_zero {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define proto_automations_FieldDescriptor_tag_tag 1
@@ -322,7 +320,7 @@ extern "C" {
 /* Struct field encoding specification for nanopb */
 #define proto_automations_FieldDescriptor_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   tag,               1) \
-X(a, STATIC,   SINGULAR, STRING,   name,              2) \
+X(a, POINTER,  SINGULAR, STRING,   name,              2) \
 X(a, STATIC,   SINGULAR, UENUM,    kind,              3) \
 X(a, STATIC,   SINGULAR, BOOL,     repeated,          4) \
 X(a, STATIC,   SINGULAR, UINT32,   nested_msg_id,     5)
@@ -331,8 +329,8 @@ X(a, STATIC,   SINGULAR, UINT32,   nested_msg_id,     5)
 
 #define proto_automations_MessageDescriptor_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   id,                1) \
-X(a, STATIC,   SINGULAR, STRING,   name,              2) \
-X(a, STATIC,   REPEATED, MESSAGE,  fields,            3)
+X(a, POINTER,  SINGULAR, STRING,   name,              2) \
+X(a, POINTER,  REPEATED, MESSAGE,  fields,            3)
 #define proto_automations_MessageDescriptor_CALLBACK NULL
 #define proto_automations_MessageDescriptor_DEFAULT NULL
 #define proto_automations_MessageDescriptor_fields_MSGTYPE proto_automations_FieldDescriptor
@@ -342,14 +340,14 @@ X(a, STATIC,   ONEOF,    BOOL,     (kind,v_bool,kind.v_bool),   1) \
 X(a, STATIC,   ONEOF,    INT64,    (kind,v_int64,kind.v_int64),   2) \
 X(a, STATIC,   ONEOF,    UINT64,   (kind,v_uint64,kind.v_uint64),   3) \
 X(a, STATIC,   ONEOF,    DOUBLE,   (kind,v_double,kind.v_double),   4) \
-X(a, STATIC,   ONEOF,    STRING,   (kind,v_string,kind.v_string),   5) \
-X(a, STATIC,   ONEOF,    BYTES,    (kind,v_bytes,kind.v_bytes),   6) \
-X(a, STATIC,   ONEOF,    BYTES,    (kind,nested_wire,kind.nested_wire),   7)
+X(a, POINTER,  ONEOF,    STRING,   (kind,v_string,kind.v_string),   5) \
+X(a, POINTER,  ONEOF,    BYTES,    (kind,v_bytes,kind.v_bytes),   6) \
+X(a, POINTER,  ONEOF,    BYTES,    (kind,nested_wire,kind.nested_wire),   7)
 #define proto_automations_ScalarConst_CALLBACK NULL
 #define proto_automations_ScalarConst_DEFAULT NULL
 
 #define proto_automations_FieldAssign_FIELDLIST(X, a) \
-X(a, STATIC,   REPEATED, UINT32,   path,              1) \
+X(a, POINTER,  REPEATED, UINT32,   path,              1) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  value,             2)
 #define proto_automations_FieldAssign_CALLBACK NULL
 #define proto_automations_FieldAssign_DEFAULT NULL
@@ -357,43 +355,43 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  value,             2)
 
 #define proto_automations_ExprNode_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UENUM,    kind,              1) \
-X(a, STATIC,   REPEATED, UINT32,   field_path,        2) \
+X(a, POINTER,  REPEATED, UINT32,   field_path,        2) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  const_value,       4) \
 X(a, STATIC,   SINGULAR, UENUM,    cmp_op,            5) \
 X(a, STATIC,   SINGULAR, UENUM,    logic_op,          6) \
 X(a, STATIC,   SINGULAR, UENUM,    arith_op,          7) \
 X(a, STATIC,   SINGULAR, UENUM,    edge_kind,         8) \
 X(a, STATIC,   SINGULAR, UENUM,    aggr_kind,         9) \
-X(a, STATIC,   REPEATED, UINT32,   child_indices,    10) \
+X(a, POINTER,  REPEATED, UINT32,   child_indices,    10) \
 X(a, STATIC,   SINGULAR, UINT64,   duration_ms,      11) \
 X(a, STATIC,   SINGULAR, UINT64,   window_ms,        12) \
-X(a, STATIC,   SINGULAR, STRING,   named_ref,        13)
+X(a, POINTER,  SINGULAR, STRING,   named_ref,        13)
 #define proto_automations_ExprNode_CALLBACK NULL
 #define proto_automations_ExprNode_DEFAULT NULL
 #define proto_automations_ExprNode_const_value_MSGTYPE proto_automations_ScalarConst
 
 #define proto_automations_NamedExpr_FIELDLIST(X, a) \
-X(a, STATIC,   SINGULAR, STRING,   name,              1) \
+X(a, POINTER,  SINGULAR, STRING,   name,              1) \
 X(a, STATIC,   SINGULAR, UINT32,   root_node,         2)
 #define proto_automations_NamedExpr_CALLBACK NULL
 #define proto_automations_NamedExpr_DEFAULT NULL
 
 #define proto_automations_CallHandlerAction_FIELDLIST(X, a) \
-X(a, STATIC,   SINGULAR, STRING,   name,              1) \
-X(a, STATIC,   REPEATED, MESSAGE,  args,              2)
+X(a, POINTER,  SINGULAR, STRING,   name,              1) \
+X(a, POINTER,  REPEATED, MESSAGE,  args,              2)
 #define proto_automations_CallHandlerAction_CALLBACK NULL
 #define proto_automations_CallHandlerAction_DEFAULT NULL
 #define proto_automations_CallHandlerAction_args_MSGTYPE proto_automations_ScalarConst
 
 #define proto_automations_EmitMessageAction_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   message_id,        1) \
-X(a, STATIC,   REPEATED, MESSAGE,  assigns,           2)
+X(a, POINTER,  REPEATED, MESSAGE,  assigns,           2)
 #define proto_automations_EmitMessageAction_CALLBACK NULL
 #define proto_automations_EmitMessageAction_DEFAULT NULL
 #define proto_automations_EmitMessageAction_assigns_MSGTYPE proto_automations_FieldAssign
 
 #define proto_automations_SetStateAction_FIELDLIST(X, a) \
-X(a, STATIC,   REPEATED, UINT32,   path,              1) \
+X(a, POINTER,  REPEATED, UINT32,   path,              1) \
 X(a, STATIC,   SINGULAR, UINT32,   value_expr,        2)
 #define proto_automations_SetStateAction_CALLBACK NULL
 #define proto_automations_SetStateAction_DEFAULT NULL
@@ -410,7 +408,7 @@ X(a, STATIC,   ONEOF,    MESSAGE,  (kind,set_state,kind.set_state),   3)
 
 #define proto_automations_Trigger_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   condition_root,    1) \
-X(a, STATIC,   REPEATED, MESSAGE,  actions,           2) \
+X(a, POINTER,  REPEATED, MESSAGE,  actions,           2) \
 X(a, STATIC,   SINGULAR, UENUM,    fire_mode,         3) \
 X(a, STATIC,   SINGULAR, UINT64,   min_interval_ms,   4)
 #define proto_automations_Trigger_CALLBACK NULL
@@ -418,11 +416,11 @@ X(a, STATIC,   SINGULAR, UINT64,   min_interval_ms,   4)
 #define proto_automations_Trigger_actions_MSGTYPE proto_automations_Action
 
 #define proto_automations_AutomationSpec_FIELDLIST(X, a) \
-X(a, STATIC,   REPEATED, MESSAGE,  messages,          1) \
+X(a, POINTER,  REPEATED, MESSAGE,  messages,          1) \
 X(a, STATIC,   SINGULAR, UINT32,   root_msg_id,       2) \
-X(a, STATIC,   REPEATED, MESSAGE,  expr_nodes,        3) \
-X(a, STATIC,   REPEATED, MESSAGE,  named_exprs,       4) \
-X(a, STATIC,   REPEATED, MESSAGE,  triggers,          5)
+X(a, POINTER,  REPEATED, MESSAGE,  expr_nodes,        3) \
+X(a, POINTER,  REPEATED, MESSAGE,  named_exprs,       4) \
+X(a, POINTER,  REPEATED, MESSAGE,  triggers,          5)
 #define proto_automations_AutomationSpec_CALLBACK NULL
 #define proto_automations_AutomationSpec_DEFAULT NULL
 #define proto_automations_AutomationSpec_messages_MSGTYPE proto_automations_MessageDescriptor
@@ -458,19 +456,18 @@ extern const pb_msgdesc_t proto_automations_AutomationSpec_msg;
 #define proto_automations_AutomationSpec_fields &proto_automations_AutomationSpec_msg
 
 /* Maximum encoded size of messages (where known) */
-#define PROTO_AUTOMATIONS_AUTOMATION_SPEC_PB_H_MAX_SIZE proto_automations_AutomationSpec_size
-#define proto_automations_Action_size            5785
-#define proto_automations_AutomationSpec_size    3075238
-#define proto_automations_CallHandlerAction_size 2161
-#define proto_automations_EmitMessageAction_size 5782
-#define proto_automations_ExprNode_size          505
-#define proto_automations_FieldAssign_size       358
-#define proto_automations_FieldDescriptor_size   81
-#define proto_automations_MessageDescriptor_size 2727
-#define proto_automations_NamedExpr_size         71
-#define proto_automations_ScalarConst_size       259
-#define proto_automations_SetStateAction_size    102
-#define proto_automations_Trigger_size           92627
+/* proto_automations_FieldDescriptor_size depends on runtime parameters */
+/* proto_automations_MessageDescriptor_size depends on runtime parameters */
+/* proto_automations_ScalarConst_size depends on runtime parameters */
+/* proto_automations_FieldAssign_size depends on runtime parameters */
+/* proto_automations_ExprNode_size depends on runtime parameters */
+/* proto_automations_NamedExpr_size depends on runtime parameters */
+/* proto_automations_CallHandlerAction_size depends on runtime parameters */
+/* proto_automations_EmitMessageAction_size depends on runtime parameters */
+/* proto_automations_SetStateAction_size depends on runtime parameters */
+/* proto_automations_Action_size depends on runtime parameters */
+/* proto_automations_Trigger_size depends on runtime parameters */
+/* proto_automations_AutomationSpec_size depends on runtime parameters */
 
 #ifdef __cplusplus
 } /* extern "C" */

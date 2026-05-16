@@ -1,0 +1,25 @@
+# Repeated fields → FT_POINTER (unbounded dynamic arrays)
+proto_automations.MessageDescriptor.fields  type:FT_POINTER
+proto_automations.FieldAssign.path          type:FT_POINTER
+proto_automations.ExprNode.field_path       type:FT_POINTER
+proto_automations.ExprNode.child_indices    type:FT_POINTER
+proto_automations.CallHandlerAction.args    type:FT_POINTER
+proto_automations.EmitMessageAction.assigns type:FT_POINTER
+proto_automations.SetStateAction.path       type:FT_POINTER
+proto_automations.Trigger.actions           type:FT_POINTER
+proto_automations.AutomationSpec.messages     type:FT_POINTER
+proto_automations.AutomationSpec.expr_nodes   type:FT_POINTER
+proto_automations.AutomationSpec.named_exprs  type:FT_POINTER
+proto_automations.AutomationSpec.triggers     type:FT_POINTER
+
+# String fields → FT_POINTER (unbounded)
+proto_automations.FieldDescriptor.name      type:FT_POINTER
+proto_automations.MessageDescriptor.name    type:FT_POINTER
+proto_automations.ExprNode.named_ref        type:FT_POINTER
+proto_automations.NamedExpr.name            type:FT_POINTER
+proto_automations.CallHandlerAction.name    type:FT_POINTER
+
+# Bytes/string in oneof → FT_POINTER
+proto_automations.ScalarConst.v_string      type:FT_POINTER
+proto_automations.ScalarConst.v_bytes       type:FT_POINTER
+proto_automations.ScalarConst.nested_wire   type:FT_POINTER

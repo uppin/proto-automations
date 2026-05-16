@@ -19,7 +19,7 @@ static constexpr unsigned long DEBOUNCE_MS = 50;
 
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C g_display(U8G2_R0, PIN_OLED_RST, PIN_OLED_SCL,
                                                        PIN_OLED_SDA);
-static ProtoAutomations g_auto;
+static ProtoAutomations* g_auto = nullptr;
 static int32_t g_counter = 0;
 static bool g_button_state = false;
 static bool g_prev_raw = false;
@@ -44,7 +44,7 @@ void send_button_state(bool pressed) {
     std::vector<uint8_t> payload;
     append_tag(payload, 1, 0);
     append_varint(payload, pressed ? 1 : 0);
-    g_auto.on_message(1, payload.data(), payload.size());
+    g_auto->on_message(1, payload.data(), payload.size());
 }
 
 void refresh_display() {
@@ -88,17 +88,19 @@ void setup() {
     g_prev_raw = digitalRead(PIN_BUTTON) == LOW;
     g_button_state = g_prev_raw;
 
-    g_auto.register_handler("on_button_press",
-                            [](const proto_automations::Value*, size_t) -> bool {
-                                g_counter++;
-                                Serial.printf("[handler] on_button_press -> counter=%ld\n",
-                                              static_cast<long>(g_counter));
-                                g_display_dirty = true;
-                                return true;
-                            });
+    g_auto = new ProtoAutomations();
+
+    g_auto->register_handler("on_button_press",
+                             [](const proto_automations::Value*, size_t) -> bool {
+                                 g_counter++;
+                                 Serial.printf("[handler] on_button_press -> counter=%ld\n",
+                                               static_cast<long>(g_counter));
+                                 g_display_dirty = true;
+                                 return true;
+                             });
 
     String err;
-    auto rc = g_auto.load_spec(demo_spec_pb, demo_spec_pb_len, err);
+    auto rc = g_auto->load_spec(demo_spec_pb, demo_spec_pb_len, err);
     if (rc != proto_automations::Engine::LoadResult::kOk) {
         Serial.printf("load_spec failed: %d %s\n", static_cast<int>(rc), err.c_str());
         g_display.clearBuffer();
@@ -116,7 +118,7 @@ void setup() {
 }
 
 void loop() {
-    g_auto.tick();
+    g_auto->tick();
 
     bool raw = digitalRead(PIN_BUTTON) == LOW;
     unsigned long now = millis();
