@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+**Project:** Nanopb-backed protobuf automation engine ("proto-automations") — portable C++17 core with hexagonal architecture for host testing, plus a thin Arduino facade for ESP32.
+
+## Toolchain
+
+| Action | Command | Notes |
+|--------|---------|-------|
+| Configure tests | `cmake -B build -S .` | Run from `test_host/` |
+| Build tests | `cmake --build build` | Run from `test_host/` |
+| Run tests | `ctest --test-dir build --output-on-failure` | Run from `test_host/` |
+| Run tests (direct) | `./build/unit_tests` | Run from `test_host/` |
+| Regen nanopb stubs | `./scripts/gen_nanopb.sh` | Needs `protoc` + `nanopb` |
+| Build example spec | `python3 example/spec/build_example_spec.py` | Regenerate example blob |
+
+One-liner from repo root:
+
+```bash
+cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+```
+
+## Judgment Boundaries
+
+**NEVER**
+- Add fallbacks without explicit developer consent — fallbacks make the system unsafe
+- Create code branches in production code that only work in test environment
+- Use `--no-verify` flag when committing or pushing
+- Commit secrets, tokens, or `.env` files
+- Change wire-format constants in `proto/automation_spec.proto` without consent — they are wire-format
+- Remove or change `PB_FIELD_32BIT` — nanopb requires it for generated messages
+- Dynamically allocate memory after setup in Arduino code — static buffers only (heap fragmentation)
+- Reformat existing code — match surrounding style, no retroactive reformatting
+
+**ASK**
+- Before adding external dependencies
+- Before deleting files
+- Before modifying the protobuf schema (`automation_spec.proto`)
+- Before changing expression evaluation semantics (evaluator, triggers)
+- Before modifying any wire-format or protocol-level behavior
+
+**ALWAYS**
+- Challenge the developer's decisions — present alternatives and reasoning
+- Developer is in charge of the code — do not replace parts of the system unless consented or requested
+- Mark temporary or non-production code with FIXME or TODO annotations
+- Clearly mark failing tests or unfinished parts in summaries with visual indicators
+- Use `#pragma once` for C++ headers
+- Comments only where intent is non-obvious — never narrate what the code does
+
+## Development Flow
+
+The primary feature development workflow is a 3-command flow:
+
+```
+/plan-red → /green → /pr-wrap
+```
+
+| Command | Phase | What it does |
+|---------|-------|--------------|
+| `/plan-red` | Planning + Red | Gather requirements → PRD → Changeset → Acceptance tests → Failing unit/integration tests |
+| `/green` | Green | Implement production-quality code to make failing tests pass |
+| `/pr-wrap` | Validation + PR prep | Validate changes → Validate tests → Production readiness → Code quality → Wrap docs |
+
+For one-shot planning without execution, use `/plan-tdd-one-shot`.
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `proto/automation_spec.proto` | Wire schema for descriptors + expr pool + triggers |
+| `lib/proto_automations/core/` | Portable C++17 core (decoder, encoder, evaluator, engine) |
+| `lib/proto_automations/core/include/proto_automations/` | Public headers (ports, value, state_tree, etc.) |
+| `lib/proto_automations/core/src/` | Core implementations |
+| `lib/proto_automations/generated/` | Nanopb output for `AutomationSpec` |
+| `lib/proto_automations/third_party/nanopb/` | Vendored nanopb runtime |
+| `lib/proto_automations/src/` | Arduino adapter (`ProtoAutomations.*`) |
+| `test_host/` | CMake + Catch2 host tests |
+| `example/` | Sample PlatformIO app (ESP32) |
+
+## Architecture
+
+Hexagonal (ports & adapters) pattern:
+
+1. **Transport** — raw protobuf bytes + message ID
+2. **Wire decoder** — dynamic decode with minimal descriptor (not full `descriptor.proto`)
+3. **StateTree** — typed `Value` tree of decoded message state
+4. **ExprEvaluator** — flat expression DAG (comparisons, logic, arithmetic, edges, ForDuration, window aggregates)
+5. **Triggers** — evaluate conditions and dispatch actions
+6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink` interfaces for testability
+
+## Documentation Hierarchy
+
+- `docs/ft/` — Product requirements (WHAT) by product area
+- `docs/dev/1-WIP/` — Active changesets (implementation deltas)
+- `docs/dev/guides/` — Cross-cutting technical guides
