@@ -14,6 +14,7 @@
 class ProtoAutomations : public proto_automations::IClock {
 public:
     ProtoAutomations();
+    ~ProtoAutomations();
 
     proto_automations::Engine::LoadResult load_spec(const uint8_t* data, size_t len, String& err_out);
 

@@ -10,7 +10,7 @@ add_library(nanopb STATIC
   ../lib/proto_automations/third_party/nanopb/pb_encode.c
 )
 target_include_directories(nanopb PUBLIC ../lib/proto_automations/third_party/nanopb)
-target_compile_definitions(nanopb PUBLIC PB_FIELD_32BIT)
+target_compile_definitions(nanopb PUBLIC PB_FIELD_32BIT PB_ENABLE_MALLOC)
 
 add_library(proto_automations_core STATIC
   ../lib/proto_automations/generated/automation_spec.pb.c
@@ -28,7 +28,7 @@ target_include_directories(proto_automations_core PUBLIC
   ../lib/proto_automations/generated
 )
 target_link_libraries(proto_automations_core PUBLIC nanopb)
-target_compile_definitions(proto_automations_core PUBLIC PB_FIELD_32BIT)
+target_compile_definitions(proto_automations_core PUBLIC PB_FIELD_32BIT PB_ENABLE_MALLOC)
 
 include(FetchContent)
 FetchContent_Declare(

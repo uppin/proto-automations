@@ -4,14 +4,31 @@
 #include "proto_automations/loaded_spec.hpp"
 #include "proto_automations/ports.hpp"
 
+#include <pb_decode.h>
 #include <pb_encode.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
 #include <vector>
 
 namespace proto_automations::test {
+
+template <typename T>
+T* pb_alloc(pb_size_t& count_field, pb_size_t n) {
+    auto* p = static_cast<T*>(calloc(n, sizeof(T)));
+    count_field = n;
+    return p;
+}
+
+struct SpecGuard {
+    proto_automations_AutomationSpec spec = proto_automations_AutomationSpec_init_zero;
+    ~SpecGuard() { pb_release(proto_automations_AutomationSpec_fields, &spec); }
+    SpecGuard() = default;
+    SpecGuard(const SpecGuard&) = delete;
+    SpecGuard& operator=(const SpecGuard&) = delete;
+};
 
 inline void append_varint(std::vector<std::uint8_t>& o, std::uint64_t v) {
     while (v >= 0x80) {

@@ -7,14 +7,15 @@
 #include <cstring>
 
 using namespace proto_automations;
+using namespace proto_automations::test;
 
 static std::vector<std::uint8_t> minimal_good_spec() {
-    proto_automations_AutomationSpec s = proto_automations_AutomationSpec_init_zero;
-    s.messages_count = 1;
+    SpecGuard sg;
+    auto& s = sg.spec;
+    s.messages = pb_alloc<proto_automations_MessageDescriptor>(s.messages_count, 1);
     s.messages[0].id = 7;
-    s.messages[0].fields_count = 0;
     s.root_msg_id = 7;
-    s.expr_nodes_count = 1;
+    s.expr_nodes = pb_alloc<proto_automations_ExprNode>(s.expr_nodes_count, 1);
     s.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_CONST;
     s.expr_nodes[0].has_const_value = true;
     s.expr_nodes[0].const_value.which_kind = proto_automations_ScalarConst_v_bool_tag;
@@ -29,10 +30,11 @@ TEST_CASE("Hot reload replaces spec; failed validate keeps previous") {
     std::vector<std::uint8_t> good = minimal_good_spec();
     REQUIRE_FALSE(good.empty());
 
-    proto_automations_AutomationSpec bad = proto_automations_AutomationSpec_init_zero;
-    bad.messages_count = 1;
+    SpecGuard sg;
+    auto& bad = sg.spec;
+    bad.messages = pb_alloc<proto_automations_MessageDescriptor>(bad.messages_count, 1);
     bad.messages[0].id = 1;
-    bad.root_msg_id = 99; // mismatch -> validate fails
+    bad.root_msg_id = 99;
     std::vector<std::uint8_t> badblob;
     REQUIRE(test::encode_spec(bad, badblob));
 

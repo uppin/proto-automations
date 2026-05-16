@@ -16,6 +16,13 @@ struct LoadedSpec {
     DecoderTable table;
     std::unordered_map<std::string, std::uint32_t> named_roots;
 
+    LoadedSpec() = default;
+    ~LoadedSpec();
+    LoadedSpec(LoadedSpec&& o) noexcept;
+    LoadedSpec& operator=(LoadedSpec&& o) noexcept;
+    LoadedSpec(const LoadedSpec&) = delete;
+    LoadedSpec& operator=(const LoadedSpec&) = delete;
+
     bool decode_from(const std::uint8_t* data, std::size_t len, std::string& err);
     bool validate(std::string& err) const;
     void rebuild_named_map();

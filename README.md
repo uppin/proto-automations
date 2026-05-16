@@ -39,6 +39,7 @@ flowchart LR
 | Path | Role |
 |------|------|
 | [`proto/automation_spec.proto`](proto/automation_spec.proto) | Wire schema for descriptors + expr pool + triggers |
+| [`proto/automation_spec.options`](proto/automation_spec.options) | Nanopb options — `FT_POINTER` for repeated/string/bytes fields |
 | [`lib/proto_automations/core/`](lib/proto_automations/core/) | Portable core (decoder, encoder, evaluator, engine) |
 | [`lib/proto_automations/generated/`](lib/proto_automations/generated/) | Nanopb output for `AutomationSpec` only |
 | [`lib/proto_automations/third_party/nanopb/`](lib/proto_automations/third_party/nanopb/) | Vendored nanopb runtime for CMake tests |
@@ -56,15 +57,17 @@ ctest --test-dir build --output-on-failure
 ./build/unit_tests
 ```
 
-Uses **Catch2** (via FetchContent) and defines **`PB_FIELD_32BIT`** because generated messages exceed nanopb’s default 64k bound table.
+Uses **Catch2** (via FetchContent) and defines **`PB_FIELD_32BIT`** and **`PB_ENABLE_MALLOC`** (nanopb dynamic allocation for `FT_POINTER` fields).
 
 ## Regenerating nanopb stubs
 
-Requires `protoc`, `pip install nanopb`, and `protoc-gen-nanopb` on `PATH`:
+Requires `pip install nanopb`:
 
 ```bash
 ./scripts/gen_nanopb.sh
 ```
+
+Field allocation types are controlled by [`proto/automation_spec.options`](proto/automation_spec.options) — all repeated, string, and bytes fields use `FT_POINTER` (heap-allocated, unbounded). Singular scalars remain inline.
 
 ## Example firmware
 
@@ -80,15 +83,27 @@ Regenerate the blob and header:
 python3 example/spec/build_example_spec.py
 ```
 
-Alternatively:
+
+## Demo: Heltec ESP32 LoRa
+
+[`demo_heltec/`](demo_heltec/) is a PlatformIO project for the **Heltec WiFi LoRa 32 V3** that demonstrates the automation engine with hardware I/O:
+
+- Pressing the **PRG button** (GPIO0) sends a protobuf message into the engine
+- The engine detects the **rising edge** and calls the `on_button_press` handler
+- The handler increments a counter displayed on the **built-in SSD1306 OLED**
+
+### Upload
 
 ```bash
-# from repository root; writes example/spec/example_spec.pb
-g++ -std=c++17 -I lib/proto_automations/generated -I lib/proto_automations/third_party/nanopb \
-  -DPB_FIELD_32BIT tools/write_example_spec.cpp lib/proto_automations/generated/automation_spec.pb.c \
-  lib/proto_automations/third_party/nanopb/pb_encode.c lib/proto_automations/third_party/nanopb/pb_common.c \
-  -o /tmp/write_example_spec && /tmp/write_example_spec
-(cd example/spec && xxd -i example_spec.pb > example_spec.pb.h)
+cd demo_heltec
+pio run -t upload
+pio device monitor        # optional: watch serial output
+```
+
+### Regenerate the automation spec
+
+```bash
+python3 demo_heltec/spec/build_demo_spec.py
 ```
 
 ## Scope (v1)

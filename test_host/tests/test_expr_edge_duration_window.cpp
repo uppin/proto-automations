@@ -5,12 +5,15 @@
 #include "proto_automations/loaded_spec.hpp"
 #include "proto_automations/state_tree.hpp"
 
+#include "test_helpers.hpp"
+
 using namespace proto_automations;
+using namespace proto_automations::test;
 
 static void bool_field_spec(proto_automations_AutomationSpec& s) {
-    s.messages_count = 1;
+    s.messages = pb_alloc<proto_automations_MessageDescriptor>(s.messages_count, 1);
     s.messages[0].id = 1;
-    s.messages[0].fields_count = 1;
+    s.messages[0].fields = pb_alloc<proto_automations_FieldDescriptor>(s.messages[0].fields_count, 1);
     s.messages[0].fields[0].tag = 1;
     s.messages[0].fields[0].kind = proto_automations_ScalarKind_SCALAR_KIND_BOOL;
     s.root_msg_id = 1;
@@ -20,17 +23,16 @@ TEST_CASE("EDGE RISING detects false to true") {
     LoadedSpec ls;
     bool_field_spec(ls.spec);
 
-    // 0: FIELD_REF path [1]
-    // 1: EDGE RISING child 0
-    ls.spec.expr_nodes_count = 2;
-    ls.spec.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
-    ls.spec.expr_nodes[0].field_path_count = 1;
-    ls.spec.expr_nodes[0].field_path[0] = 1;
+    ls.spec.expr_nodes = pb_alloc<proto_automations_ExprNode>(ls.spec.expr_nodes_count, 2);
+    auto* en = ls.spec.expr_nodes;
+    en[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+    en[0].field_path = pb_alloc<uint32_t>(en[0].field_path_count, 1);
+    en[0].field_path[0] = 1;
 
-    ls.spec.expr_nodes[1].kind = proto_automations_ExprKind_EXPR_KIND_EDGE;
-    ls.spec.expr_nodes[1].edge_kind = proto_automations_EdgeKind_EDGE_KIND_RISING;
-    ls.spec.expr_nodes[1].child_indices_count = 1;
-    ls.spec.expr_nodes[1].child_indices[0] = 0;
+    en[1].kind = proto_automations_ExprKind_EXPR_KIND_EDGE;
+    en[1].edge_kind = proto_automations_EdgeKind_EDGE_KIND_RISING;
+    en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
+    en[1].child_indices[0] = 0;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
@@ -51,15 +53,16 @@ TEST_CASE("FOR_DURATION requires sustained true") {
     LoadedSpec ls;
     bool_field_spec(ls.spec);
 
-    ls.spec.expr_nodes_count = 2;
-    ls.spec.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
-    ls.spec.expr_nodes[0].field_path_count = 1;
-    ls.spec.expr_nodes[0].field_path[0] = 1;
+    ls.spec.expr_nodes = pb_alloc<proto_automations_ExprNode>(ls.spec.expr_nodes_count, 2);
+    auto* en = ls.spec.expr_nodes;
+    en[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+    en[0].field_path = pb_alloc<uint32_t>(en[0].field_path_count, 1);
+    en[0].field_path[0] = 1;
 
-    ls.spec.expr_nodes[1].kind = proto_automations_ExprKind_EXPR_KIND_FOR_DURATION;
-    ls.spec.expr_nodes[1].duration_ms = 50;
-    ls.spec.expr_nodes[1].child_indices_count = 1;
-    ls.spec.expr_nodes[1].child_indices[0] = 0;
+    en[1].kind = proto_automations_ExprKind_EXPR_KIND_FOR_DURATION;
+    en[1].duration_ms = 50;
+    en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
+    en[1].child_indices[0] = 0;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
@@ -79,18 +82,19 @@ TEST_CASE("FOR_DURATION requires sustained true") {
 TEST_CASE("WINDOW AVG sliding") {
     LoadedSpec ls;
     bool_field_spec(ls.spec);
-
-    ls.spec.expr_nodes_count = 2;
-    ls.spec.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
-    ls.spec.expr_nodes[0].field_path_count = 1;
-    ls.spec.expr_nodes[0].field_path[0] = 1;
     ls.spec.messages[0].fields[0].kind = proto_automations_ScalarKind_SCALAR_KIND_DOUBLE;
 
-    ls.spec.expr_nodes[1].kind = proto_automations_ExprKind_EXPR_KIND_WINDOW;
-    ls.spec.expr_nodes[1].window_ms = 100;
-    ls.spec.expr_nodes[1].aggr_kind = proto_automations_AggrKind_AGGR_KIND_AVG;
-    ls.spec.expr_nodes[1].child_indices_count = 1;
-    ls.spec.expr_nodes[1].child_indices[0] = 0;
+    ls.spec.expr_nodes = pb_alloc<proto_automations_ExprNode>(ls.spec.expr_nodes_count, 2);
+    auto* en = ls.spec.expr_nodes;
+    en[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+    en[0].field_path = pb_alloc<uint32_t>(en[0].field_path_count, 1);
+    en[0].field_path[0] = 1;
+
+    en[1].kind = proto_automations_ExprKind_EXPR_KIND_WINDOW;
+    en[1].window_ms = 100;
+    en[1].aggr_kind = proto_automations_AggrKind_AGGR_KIND_AVG;
+    en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
+    en[1].child_indices[0] = 0;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
