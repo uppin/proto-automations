@@ -61,7 +61,7 @@ void LoadedSpec::rebuild_decoder_table() {
 }
 
 bool LoadedSpec::decode_from(const std::uint8_t* data, std::size_t len, std::string& err) {
-    spec = proto_automations_AutomationSpec_init_zero;
+    memset(&spec, 0, sizeof(spec));
     pb_istream_t stream = pb_istream_from_buffer(data, len);
     if (!pb_decode(&stream, proto_automations_AutomationSpec_fields, &spec)) {
         err = stream.errmsg ? stream.errmsg : "pb_decode failed";

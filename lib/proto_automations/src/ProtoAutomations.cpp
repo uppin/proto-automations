@@ -19,6 +19,8 @@ struct ProtoAutomations::Registry final : proto_automations::IHandlerRegistry,
     }
 };
 
+ProtoAutomations::~ProtoAutomations() = default;
+
 ProtoAutomations::ProtoAutomations() : registry_(std::make_unique<Registry>()) {
     engine_.set_clock(this);
     engine_.set_handlers(registry_.get());
