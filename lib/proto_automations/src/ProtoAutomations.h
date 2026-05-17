@@ -6,17 +6,28 @@
 #include <map>
 #include <memory>
 
-#include "proto_automations/engine.hpp"
+#include "proto_automations/multi_engine.hpp"
 
 /**
  * Arduino-facing facade: wires millis() as clock and std::function adapters for ports.
+ * Supports multiple named automations via MultiEngine.
  */
 class ProtoAutomations : public proto_automations::IClock {
 public:
+    using LoadResult = proto_automations::MultiEngine::LoadResult;
+
     ProtoAutomations();
     ~ProtoAutomations();
 
-    proto_automations::Engine::LoadResult load_spec(const uint8_t* data, size_t len, String& err_out);
+    LoadResult load_spec(const char* name, const uint8_t* data, size_t len, String& err_out);
+    LoadResult load_spec(const uint8_t* data, size_t len, String& err_out);
+
+    bool unload(const char* name);
+    bool pause(const char* name);
+    bool resume(const char* name);
+
+    bool has_automation(const char* name) const;
+    bool is_paused(const char* name) const;
 
     void on_message(uint32_t msg_id, const uint8_t* payload, size_t len);
 
@@ -29,7 +40,7 @@ public:
     using EmitFn = std::function<void(uint32_t message_id, const uint8_t* data, size_t len)>;
     void set_emit_sink(EmitFn fn);
 
-    proto_automations::Engine& engine() { return engine_; }
+    proto_automations::MultiEngine& engine() { return engine_; }
 
     std::uint64_t now_ms() const override;
 
@@ -37,5 +48,5 @@ private:
     struct Registry;
 
     std::unique_ptr<Registry> registry_;
-    proto_automations::Engine engine_;
+    proto_automations::MultiEngine engine_;
 };

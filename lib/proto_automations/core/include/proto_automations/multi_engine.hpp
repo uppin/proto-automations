@@ -1,0 +1,72 @@
+#pragma once
+
+#include "proto_automations/decoder.hpp"
+#include "proto_automations/encoder.hpp"
+#include "proto_automations/evaluator.hpp"
+#include "proto_automations/loaded_spec.hpp"
+#include "proto_automations/ports.hpp"
+#include "proto_automations/state_tree.hpp"
+#include "proto_automations/trigger_dispatcher.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace proto_automations {
+
+class MultiEngine {
+public:
+    enum class LoadResult {
+        kOk,
+        kDecodeFailed,
+        kValidateFailed,
+    };
+
+    MultiEngine();
+
+    void set_clock(IClock* clock) { clock_ = clock; }
+    void set_handlers(IHandlerRegistry* h) { handlers_ = h; }
+    void set_emit_sink(IEmitSink* e) { emit_ = e; }
+
+    LoadResult load_spec(const std::string& name, const std::uint8_t* data, std::size_t len,
+                         std::string& err);
+    bool unload(const std::string& name);
+    bool pause(const std::string& name);
+    bool resume(const std::string& name);
+
+    void on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len);
+    void tick();
+
+    bool has_automation(const std::string& name) const;
+    std::vector<std::string> automation_names() const;
+    bool is_paused(const std::string& name) const;
+    const LoadedSpec* active_spec(const std::string& name) const;
+
+    StateTree& state() { return state_; }
+    const StateTree& state() const { return state_; }
+
+private:
+    struct Slot {
+        std::unique_ptr<LoadedSpec> spec;
+        Decoder decoder;
+        Encoder encoder;
+        ExprEvaluator expr;
+        TriggerDispatcher triggers;
+        bool paused = false;
+    };
+
+    std::map<std::string, Slot> slots_;
+    StateTree state_;
+
+    IClock* clock_ = nullptr;
+    IHandlerRegistry* handlers_ = nullptr;
+    IEmitSink* emit_ = nullptr;
+
+    std::uint64_t now_ms() const;
+    void run_triggers();
+};
+
+} // namespace proto_automations

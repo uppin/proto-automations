@@ -47,7 +47,7 @@ void setup() {
 
     String err;
     auto rc = g_automation.load_spec(example_spec_pb, example_spec_pb_len, err);
-    if (rc != proto_automations::Engine::LoadResult::kOk) {
+    if (rc != ProtoAutomations::LoadResult::kOk) {
         Serial.printf("load_spec failed: %d %s\n", static_cast<int>(rc), err.c_str());
         return;
     }
