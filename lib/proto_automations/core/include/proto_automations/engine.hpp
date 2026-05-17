@@ -17,7 +17,7 @@
 
 namespace proto_automations {
 
-class MultiEngine {
+class Engine {
 public:
     enum class LoadResult {
         kOk,
@@ -25,7 +25,7 @@ public:
         kValidateFailed,
     };
 
-    MultiEngine();
+    Engine();
 
     void set_clock(IClock* clock) { clock_ = clock; }
     void set_handlers(IHandlerRegistry* h) { handlers_ = h; }

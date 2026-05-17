@@ -1,16 +1,16 @@
-#include "proto_automations/multi_engine.hpp"
+#include "proto_automations/engine.hpp"
 
 namespace proto_automations {
 
-MultiEngine::MultiEngine() = default;
+Engine::Engine() = default;
 
-std::uint64_t MultiEngine::now_ms() const {
+std::uint64_t Engine::now_ms() const {
     if (clock_)
         return clock_->now_ms();
     return 0;
 }
 
-MultiEngine::LoadResult MultiEngine::load_spec(const std::string& name, const std::uint8_t* data,
+Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t* data,
                                                 std::size_t len, std::string& err) {
     auto candidate = std::make_unique<LoadedSpec>();
     if (!candidate->decode_from(data, len, err))
@@ -34,11 +34,11 @@ MultiEngine::LoadResult MultiEngine::load_spec(const std::string& name, const st
     return LoadResult::kOk;
 }
 
-bool MultiEngine::unload(const std::string& name) {
+bool Engine::unload(const std::string& name) {
     return slots_.erase(name) > 0;
 }
 
-bool MultiEngine::pause(const std::string& name) {
+bool Engine::pause(const std::string& name) {
     auto it = slots_.find(name);
     if (it == slots_.end())
         return false;
@@ -46,7 +46,7 @@ bool MultiEngine::pause(const std::string& name) {
     return true;
 }
 
-bool MultiEngine::resume(const std::string& name) {
+bool Engine::resume(const std::string& name) {
     auto it = slots_.find(name);
     if (it == slots_.end())
         return false;
@@ -54,7 +54,7 @@ bool MultiEngine::resume(const std::string& name) {
     return true;
 }
 
-void MultiEngine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len) {
+void Engine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len) {
     if (slots_.empty())
         return;
 
@@ -77,15 +77,15 @@ void MultiEngine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, 
     run_triggers();
 }
 
-void MultiEngine::tick() {
+void Engine::tick() {
     run_triggers();
 }
 
-bool MultiEngine::has_automation(const std::string& name) const {
+bool Engine::has_automation(const std::string& name) const {
     return slots_.count(name) > 0;
 }
 
-std::vector<std::string> MultiEngine::automation_names() const {
+std::vector<std::string> Engine::automation_names() const {
     std::vector<std::string> names;
     names.reserve(slots_.size());
     for (const auto& [name, slot] : slots_)
@@ -93,21 +93,21 @@ std::vector<std::string> MultiEngine::automation_names() const {
     return names;
 }
 
-bool MultiEngine::is_paused(const std::string& name) const {
+bool Engine::is_paused(const std::string& name) const {
     auto it = slots_.find(name);
     if (it == slots_.end())
         return false;
     return it->second.paused;
 }
 
-const LoadedSpec* MultiEngine::active_spec(const std::string& name) const {
+const LoadedSpec* Engine::active_spec(const std::string& name) const {
     auto it = slots_.find(name);
     if (it == slots_.end())
         return nullptr;
     return it->second.spec.get();
 }
 
-void MultiEngine::run_triggers() {
+void Engine::run_triggers() {
     if (slots_.empty())
         return;
     std::string err;

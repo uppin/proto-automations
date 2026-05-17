@@ -21,7 +21,7 @@ add_library(proto_automations_core STATIC
   ../lib/proto_automations/core/src/loaded_spec.cpp
   ../lib/proto_automations/core/src/evaluator.cpp
   ../lib/proto_automations/core/src/trigger_dispatcher.cpp
-  ../lib/proto_automations/core/src/multi_engine.cpp
+  ../lib/proto_automations/core/src/engine.cpp
 )
 target_include_directories(proto_automations_core PUBLIC
   ../lib/proto_automations/core/include
@@ -46,7 +46,7 @@ add_executable(unit_tests
   tests/test_expr_edge_duration_window.cpp
   tests/test_triggers.cpp
   tests/test_hot_reload.cpp
-  tests/test_multi_engine.cpp
+  tests/test_engine.cpp
 )
 target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
 

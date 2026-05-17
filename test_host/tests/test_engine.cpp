@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "proto_automations/multi_engine.hpp"
+#include "proto_automations/engine.hpp"
 
 #include "test_helpers.hpp"
 
@@ -117,13 +117,13 @@ TEST_CASE("Two automations fire triggers on shared state") {
 
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
     std::string err;
-    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == MultiEngine::LoadResult::kOk);
-    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == Engine::LoadResult::kOk);
 
     // Send initial false/false
     auto p0 = make_two_bool_payload(1, false, 2, false);
@@ -146,13 +146,13 @@ TEST_CASE("Unloading an automation stops its triggers") {
 
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
     std::string err;
-    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == MultiEngine::LoadResult::kOk);
-    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == Engine::LoadResult::kOk);
 
     // Initial false
     auto pf = make_bool_payload(1, false);
@@ -181,12 +181,12 @@ TEST_CASE("Pause stops triggers, resume re-enables them") {
 
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
     std::string err;
-    REQUIRE(eng.load_spec("x", spec.data(), spec.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec.data(), spec.size(), err) == Engine::LoadResult::kOk);
 
     // Initial false, then rising edge
     auto pf = make_bool_payload(1, false);
@@ -279,15 +279,15 @@ TEST_CASE("SetStateAction from one automation is visible to another") {
 
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
     std::string err;
     REQUIRE(eng.load_spec("a_writer", blob_a.data(), blob_a.size(), err) ==
-            MultiEngine::LoadResult::kOk);
+            Engine::LoadResult::kOk);
     REQUIRE(eng.load_spec("b_reader", blob_b.data(), blob_b.size(), err) ==
-            MultiEngine::LoadResult::kOk);
+            Engine::LoadResult::kOk);
 
     // Send false (initial)
     auto pf = make_bool_payload(1, false);
@@ -331,12 +331,12 @@ TEST_CASE("on_message merges decoded fields instead of replacing root") {
     auto spec_b = build_single_field_spec(2, 2);
 
     FakeClock clk;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
 
     std::string err;
-    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == MultiEngine::LoadResult::kOk);
-    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("a", spec_a.data(), spec_a.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("b", spec_b.data(), spec_b.size(), err) == Engine::LoadResult::kOk);
 
     // Send msg_id=1 with field 1 = true
     auto p1 = make_bool_payload(1, true);
@@ -366,9 +366,9 @@ TEST_CASE("on_message merges decoded fields instead of replacing root") {
 
 TEST_CASE("load_spec succeeds and has_automation reports true") {
     auto spec = make_minimal_spec(1);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("test", spec.data(), spec.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("test", spec.data(), spec.size(), err) == Engine::LoadResult::kOk);
     CHECK(eng.has_automation("test"));
     CHECK(eng.active_spec("test") != nullptr);
 }
@@ -377,21 +377,21 @@ TEST_CASE("load_spec with same name replaces the automation") {
     auto spec_a = make_minimal_spec(10);
     auto spec_b = make_minimal_spec(20);
 
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("x", spec_a.data(), spec_a.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec_a.data(), spec_a.size(), err) == Engine::LoadResult::kOk);
     REQUIRE(eng.active_spec("x")->spec.root_msg_id == 10);
 
-    REQUIRE(eng.load_spec("x", spec_b.data(), spec_b.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec_b.data(), spec_b.size(), err) == Engine::LoadResult::kOk);
     CHECK(eng.active_spec("x")->spec.root_msg_id == 20);
     CHECK(eng.automation_names().size() == 1);
 }
 
 TEST_CASE("load_spec with invalid data returns error, keeps existing") {
     auto good = make_minimal_spec(5);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("x", good.data(), good.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", good.data(), good.size(), err) == Engine::LoadResult::kOk);
 
     // Bad spec: root_msg_id doesn't match any message
     SpecGuard sg;
@@ -403,14 +403,14 @@ TEST_CASE("load_spec with invalid data returns error, keeps existing") {
     REQUIRE(encode_spec(bad, bad_blob));
 
     CHECK(eng.load_spec("x", bad_blob.data(), bad_blob.size(), err) ==
-          MultiEngine::LoadResult::kValidateFailed);
+          Engine::LoadResult::kValidateFailed);
     CHECK(eng.has_automation("x"));
     CHECK(eng.active_spec("x")->spec.root_msg_id == 5);
 }
 
 TEST_CASE("unload returns true for known name, false for unknown") {
     auto spec = make_minimal_spec(1);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
     eng.load_spec("exists", spec.data(), spec.size(), err);
 
@@ -420,14 +420,14 @@ TEST_CASE("unload returns true for known name, false for unknown") {
 }
 
 TEST_CASE("pause and resume return false for unknown names") {
-    MultiEngine eng;
+    Engine eng;
     CHECK(eng.pause("ghost") == false);
     CHECK(eng.resume("ghost") == false);
 }
 
 TEST_CASE("automation_names returns all loaded names") {
     auto spec = make_minimal_spec(1);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
     eng.load_spec("c", spec.data(), spec.size(), err);
     eng.load_spec("a", spec.data(), spec.size(), err);
@@ -443,7 +443,7 @@ TEST_CASE("automation_names returns all loaded names") {
 
 TEST_CASE("is_paused reflects pause/resume state") {
     auto spec = make_minimal_spec(1);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
     eng.load_spec("x", spec.data(), spec.size(), err);
 
@@ -455,7 +455,7 @@ TEST_CASE("is_paused reflects pause/resume state") {
 }
 
 TEST_CASE("active_spec returns nullptr for unknown name") {
-    MultiEngine eng;
+    Engine eng;
     CHECK(eng.active_spec("nope") == nullptr);
 }
 
@@ -464,7 +464,7 @@ TEST_CASE("tick with all automations paused does nothing") {
 
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
@@ -487,7 +487,7 @@ TEST_CASE("tick with all automations paused does nothing") {
 TEST_CASE("on_message with no automations loaded does nothing") {
     FakeClock clk;
     FakeHandlers handlers;
-    MultiEngine eng;
+    Engine eng;
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
 
@@ -499,11 +499,11 @@ TEST_CASE("on_message with no automations loaded does nothing") {
 }
 
 TEST_CASE("load_spec with corrupt data returns kDecodeFailed") {
-    MultiEngine eng;
+    Engine eng;
     std::string err;
     std::vector<std::uint8_t> garbage = {0xFF, 0xFE, 0xFD, 0xFC};
     CHECK(eng.load_spec("bad", garbage.data(), garbage.size(), err) ==
-          MultiEngine::LoadResult::kDecodeFailed);
+          Engine::LoadResult::kDecodeFailed);
     CHECK_FALSE(eng.has_automation("bad"));
 }
 
@@ -511,24 +511,24 @@ TEST_CASE("load after unload reuses name") {
     auto spec_a = make_minimal_spec(10);
     auto spec_b = make_minimal_spec(20);
 
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("x", spec_a.data(), spec_a.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec_a.data(), spec_a.size(), err) == Engine::LoadResult::kOk);
     REQUIRE(eng.active_spec("x")->spec.root_msg_id == 10);
 
     REQUIRE(eng.unload("x"));
     REQUIRE_FALSE(eng.has_automation("x"));
 
-    REQUIRE(eng.load_spec("x", spec_b.data(), spec_b.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec_b.data(), spec_b.size(), err) == Engine::LoadResult::kOk);
     CHECK(eng.active_spec("x")->spec.root_msg_id == 20);
     CHECK(eng.automation_names().size() == 1);
 }
 
 TEST_CASE("resume on non-paused automation returns true") {
     auto spec = make_minimal_spec(1);
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("x", spec.data(), spec.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("x", spec.data(), spec.size(), err) == Engine::LoadResult::kOk);
     CHECK_FALSE(eng.is_paused("x"));
     CHECK(eng.resume("x") == true);
     CHECK_FALSE(eng.is_paused("x"));

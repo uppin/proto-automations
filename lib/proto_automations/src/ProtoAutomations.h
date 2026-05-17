@@ -6,15 +6,15 @@
 #include <map>
 #include <memory>
 
-#include "proto_automations/multi_engine.hpp"
+#include "proto_automations/engine.hpp"
 
 /**
  * Arduino-facing facade: wires millis() as clock and std::function adapters for ports.
- * Supports multiple named automations via MultiEngine.
+ * Supports multiple named automations via Engine.
  */
 class ProtoAutomations : public proto_automations::IClock {
 public:
-    using LoadResult = proto_automations::MultiEngine::LoadResult;
+    using LoadResult = proto_automations::Engine::LoadResult;
 
     ProtoAutomations();
     ~ProtoAutomations();
@@ -40,7 +40,7 @@ public:
     using EmitFn = std::function<void(uint32_t message_id, const uint8_t* data, size_t len)>;
     void set_emit_sink(EmitFn fn);
 
-    proto_automations::MultiEngine& engine() { return engine_; }
+    proto_automations::Engine& engine() { return engine_; }
 
     std::uint64_t now_ms() const override;
 
@@ -48,5 +48,5 @@ private:
     struct Registry;
 
     std::unique_ptr<Registry> registry_;
-    proto_automations::MultiEngine engine_;
+    proto_automations::Engine engine_;
 };

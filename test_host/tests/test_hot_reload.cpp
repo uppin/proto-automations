@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "proto_automations/multi_engine.hpp"
+#include "proto_automations/engine.hpp"
 
 #include "test_helpers.hpp"
 
@@ -38,11 +38,11 @@ TEST_CASE("Hot reload replaces spec; failed validate keeps previous") {
     std::vector<std::uint8_t> badblob;
     REQUIRE(test::encode_spec(bad, badblob));
 
-    MultiEngine eng;
+    Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec("default", good.data(), good.size(), err) == MultiEngine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("default", good.data(), good.size(), err) == Engine::LoadResult::kOk);
     REQUIRE(eng.active_spec("default")->spec.root_msg_id == 7);
 
-    REQUIRE(eng.load_spec("default", badblob.data(), badblob.size(), err) == MultiEngine::LoadResult::kValidateFailed);
+    REQUIRE(eng.load_spec("default", badblob.data(), badblob.size(), err) == Engine::LoadResult::kValidateFailed);
     REQUIRE(eng.active_spec("default")->spec.root_msg_id == 7);
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "proto_automations/multi_engine.hpp"
+#include "proto_automations/engine.hpp"
 #include "proto_automations/loaded_spec.hpp"
 #include "proto_automations/ports.hpp"
 

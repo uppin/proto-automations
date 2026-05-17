@@ -67,7 +67,7 @@ For one-shot planning without execution, use `/plan-tdd-one-shot`.
 | Path | Role |
 |------|------|
 | `proto/automation_spec.proto` | Wire schema for descriptors + expr pool + triggers |
-| `lib/proto_automations/core/` | Portable C++17 core (decoder, encoder, evaluator, multi_engine) |
+| `lib/proto_automations/core/` | Portable C++17 core (decoder, encoder, evaluator, engine) |
 | `lib/proto_automations/core/include/proto_automations/` | Public headers (ports, value, state_tree, etc.) |
 | `lib/proto_automations/core/src/` | Core implementations |
 | `lib/proto_automations/generated/` | Nanopb output for `AutomationSpec` |
@@ -87,16 +87,16 @@ Hexagonal (ports & adapters) pattern:
 5. **Triggers** — evaluate conditions and dispatch actions
 6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink` interfaces for testability
 
-### MultiEngine
+### Engine
 
-`MultiEngine` manages multiple named automations sharing one `StateTree`. Each automation is a `Slot` with its own `LoadedSpec`, `Decoder`, `Encoder`, `ExprEvaluator`, and `TriggerDispatcher`. Key semantics:
+`Engine` manages multiple named automations sharing one `StateTree`. Each automation is a `Slot` with its own `LoadedSpec`, `Decoder`, `Encoder`, `ExprEvaluator`, and `TriggerDispatcher`. Key semantics:
 
 - **Shared state** — all automations evaluate against one `StateTree`. A `SetStateAction` from one automation is visible to all others.
 - **Broadcast** — `on_message` tries each non-paused slot's decoder; first successful decode merges fields into the shared tree, then all non-paused triggers run.
 - **Lifecycle** — `load_spec(name, ...)` adds/replaces; `unload(name)` removes; `pause(name)` / `resume(name)` freeze/thaw trigger evaluation while preserving evaluator state (edge slots, duration timers).
 - **Overlapping msg_ids** — if two automations define the same `msg_id` with different structures, behavior is undefined (first-decode-wins). Avoid this.
 
-The `ProtoAutomations` Arduino facade uses `MultiEngine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
+The `ProtoAutomations` Arduino facade uses `Engine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
 
 ## Documentation Hierarchy
 
