@@ -67,7 +67,7 @@ For one-shot planning without execution, use `/plan-tdd-one-shot`.
 | Path | Role |
 |------|------|
 | `proto/automation_spec.proto` | Wire schema for descriptors + expr pool + triggers |
-| `lib/proto_automations/core/` | Portable C++17 core (decoder, encoder, evaluator, engine, multi_engine) |
+| `lib/proto_automations/core/` | Portable C++17 core (decoder, encoder, evaluator, multi_engine) |
 | `lib/proto_automations/core/include/proto_automations/` | Public headers (ports, value, state_tree, etc.) |
 | `lib/proto_automations/core/src/` | Core implementations |
 | `lib/proto_automations/generated/` | Nanopb output for `AutomationSpec` |
@@ -87,11 +87,9 @@ Hexagonal (ports & adapters) pattern:
 5. **Triggers** — evaluate conditions and dispatch actions
 6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink` interfaces for testability
 
-### Engine vs MultiEngine
+### MultiEngine
 
-**`Engine`** — single-automation orchestrator. One spec, one evaluator, one trigger dispatcher. Replaces the state tree root on each `on_message`.
-
-**`MultiEngine`** — multiple named automations sharing one state tree. Each automation is a `Slot` with its own `LoadedSpec`, `Decoder`, `Encoder`, `ExprEvaluator`, and `TriggerDispatcher`. Key semantics:
+`MultiEngine` manages multiple named automations sharing one `StateTree`. Each automation is a `Slot` with its own `LoadedSpec`, `Decoder`, `Encoder`, `ExprEvaluator`, and `TriggerDispatcher`. Key semantics:
 
 - **Shared state** — all automations evaluate against one `StateTree`. A `SetStateAction` from one automation is visible to all others.
 - **Broadcast** — `on_message` tries each non-paused slot's decoder; first successful decode merges fields into the shared tree, then all non-paused triggers run.

@@ -21,7 +21,6 @@ add_library(proto_automations_core STATIC
   ../lib/proto_automations/core/src/loaded_spec.cpp
   ../lib/proto_automations/core/src/evaluator.cpp
   ../lib/proto_automations/core/src/trigger_dispatcher.cpp
-  ../lib/proto_automations/core/src/engine.cpp
   ../lib/proto_automations/core/src/multi_engine.cpp
 )
 target_include_directories(proto_automations_core PUBLIC
