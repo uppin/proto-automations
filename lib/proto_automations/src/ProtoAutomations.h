@@ -40,6 +40,15 @@ public:
     using EmitFn = std::function<void(uint32_t message_id, const uint8_t* data, size_t len)>;
     void set_emit_sink(EmitFn fn);
 
+    using WatchId = proto_automations::StateTree::WatchId;
+    using WatchFn = proto_automations::StateTree::WatchFn;
+
+    void set_value(const std::vector<uint32_t>& path, proto_automations::Value val);
+    void set_values(std::vector<std::pair<std::vector<uint32_t>, proto_automations::Value>> assignments);
+
+    WatchId watch(const std::vector<uint32_t>& path, WatchFn fn);
+    bool unwatch(WatchId id);
+
     proto_automations::Engine& engine() { return engine_; }
 
     std::uint64_t now_ms() const override;

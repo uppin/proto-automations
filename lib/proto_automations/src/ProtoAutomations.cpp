@@ -76,6 +76,23 @@ void ProtoAutomations::set_emit_sink(EmitFn fn) {
     registry_->emit_fn = std::move(fn);
 }
 
+void ProtoAutomations::set_value(const std::vector<uint32_t>& path, proto_automations::Value val) {
+    engine_.set_value(path, std::move(val));
+}
+
+void ProtoAutomations::set_values(
+    std::vector<std::pair<std::vector<uint32_t>, proto_automations::Value>> assignments) {
+    engine_.set_values(std::move(assignments));
+}
+
+ProtoAutomations::WatchId ProtoAutomations::watch(const std::vector<uint32_t>& path, WatchFn fn) {
+    return engine_.watch(path, std::move(fn));
+}
+
+bool ProtoAutomations::unwatch(WatchId id) {
+    return engine_.unwatch(id);
+}
+
 std::uint64_t ProtoAutomations::now_ms() const {
     return static_cast<std::uint64_t>(millis());
 }

@@ -40,6 +40,14 @@ public:
     void on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len);
     void tick();
 
+    using WatchId = StateTree::WatchId;
+
+    void set_value(const std::vector<std::uint32_t>& path, Value val);
+    void set_values(std::vector<std::pair<std::vector<std::uint32_t>, Value>> assignments);
+
+    WatchId watch(const std::vector<std::uint32_t>& path, StateTree::WatchFn fn);
+    bool unwatch(WatchId id);
+
     bool has_automation(const std::string& name) const;
     std::vector<std::string> automation_names() const;
     bool is_paused(const std::string& name) const;

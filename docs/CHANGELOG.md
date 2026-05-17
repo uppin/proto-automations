@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-05-17 — External State API: Value Setting & Path Watches
+
+Added programmatic value setting and path-specific change subscriptions at all API levels.
+
+- `Engine::set_value(path, val)` sets a value and re-evaluates triggers
+- `Engine::set_values(assignments)` batches multiple sets before a single trigger pass
+- `StateTree::watch(path, fn) → WatchId` registers a callback for changes at an exact path
+- `StateTree::unwatch(id)` removes a subscription; safe to call during a callback
+- Watches fire on `set_at_path`, `merge_message`, `replace_root_message`, and trigger SET_STATE actions
+- `ProtoAutomations` Arduino facade exposes `set_value`, `set_values`, `watch`, `unwatch`
+- Removed unused `set_change_sink(ChangeFn)` single-observer API
+- Fixed `set_at_path` to report `nullptr` old value when field didn't previously exist
+- 16 new tests (7 acceptance + 9 unit)
+
+**Files modified**: `state_tree.hpp/cpp`, `engine.hpp/cpp`, `ProtoAutomations.h/cpp`, `CMakeLists.txt`
+**Files added**: `test_external_state_api.cpp`, `test_state_tree_watch.cpp`
+
 ## 2026-05-17 — Multi-Engine: Named Automations
 
 Added `Engine` class for running multiple named automations simultaneously with a shared state tree.

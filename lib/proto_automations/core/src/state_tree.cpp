@@ -7,26 +7,30 @@ StateTree::StateTree() {
     root_.fields.clear();
 }
 
-void StateTree::set_change_sink(ChangeFn fn) {
-    sink_ = std::move(fn);
+StateTree::WatchId StateTree::watch(const std::vector<std::uint32_t>& path, WatchFn fn) {
+    WatchId id = next_id_++;
+    watches_[id] = {path, std::move(fn)};
+    return id;
+}
+
+bool StateTree::unwatch(WatchId id) {
+    return watches_.erase(id) > 0;
 }
 
 void StateTree::reset_empty_root() {
     Value old = std::move(root_);
     root_.kind = ValueKind::kMessage;
     root_.fields.clear();
-    if (sink_)
-        sink_({}, &old, root_);
+    notify_path({}, &old, root_);
 }
 
 void StateTree::replace_root_message(Value message_value) {
     if (message_value.kind != ValueKind::kMessage)
-        message_value = Value::Message({}); // tolerate non-message
+        message_value = Value::Message({});
 
     Value old = std::move(root_);
     root_ = std::move(message_value);
-    if (sink_)
-        sink_({}, &old, root_);
+    notify_path({}, &old, root_);
 }
 
 void StateTree::merge_message(Value message_value) {
@@ -51,8 +55,16 @@ void StateTree::merge_message(Value message_value) {
 
 void StateTree::notify_path(const std::vector<std::uint32_t>& path, const Value* old_ptr,
                             const Value& new_v) {
-    if (sink_)
-        sink_(path, old_ptr, new_v);
+    std::vector<WatchId> matching;
+    for (const auto& [id, entry] : watches_) {
+        if (entry.path == path)
+            matching.push_back(id);
+    }
+    for (WatchId id : matching) {
+        auto it = watches_.find(id);
+        if (it != watches_.end())
+            it->second.fn(old_ptr, new_v);
+    }
 }
 
 Value* StateTree::navigate_mut(Value* cur, const std::vector<std::uint32_t>& path,
@@ -101,13 +113,20 @@ bool StateTree::set_at_path(const std::vector<std::uint32_t>& path, Value leaf) 
         return true;
     }
 
-    Value* parent_leaf = navigate_mut(&root_, path, 0);
-    if (!parent_leaf)
+    const Value* prev = get_at_path(path);
+    Value old_val;
+    const Value* old_ptr = nullptr;
+    if (prev) {
+        old_val = *prev;
+        old_ptr = &old_val;
+    }
+
+    Value* target = navigate_mut(&root_, path, 0);
+    if (!target)
         return false;
 
-    Value old_at = std::move(*parent_leaf);
-    *parent_leaf = std::move(leaf);
-    notify_path(path, &old_at, *parent_leaf);
+    *target = std::move(leaf);
+    notify_path(path, old_ptr, *target);
     return true;
 }
 
