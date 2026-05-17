@@ -23,6 +23,9 @@ public:
     /** Replace entire root message content (root stays kMessage). */
     void replace_root_message(Value message_value);
 
+    /** Merge top-level fields from message_value into root; preserves existing fields not in message_value. */
+    void merge_message(Value message_value);
+
     void reset_empty_root();
 
     const Value& root() const { return root_; }

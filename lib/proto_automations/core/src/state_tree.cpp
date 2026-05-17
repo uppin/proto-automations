@@ -29,6 +29,26 @@ void StateTree::replace_root_message(Value message_value) {
         sink_({}, &old, root_);
 }
 
+void StateTree::merge_message(Value message_value) {
+    if (message_value.kind != ValueKind::kMessage)
+        return;
+    if (root_.kind != ValueKind::kMessage) {
+        root_.kind = ValueKind::kMessage;
+        root_.fields.clear();
+    }
+    for (auto& [tag, val] : message_value.fields) {
+        Value* old_ptr = nullptr;
+        auto it = root_.fields.find(tag);
+        Value old_val;
+        if (it != root_.fields.end()) {
+            old_val = std::move(it->second);
+            old_ptr = &old_val;
+        }
+        root_.fields[tag] = std::move(val);
+        notify_path({tag}, old_ptr, root_.fields[tag]);
+    }
+}
+
 void StateTree::notify_path(const std::vector<std::uint32_t>& path, const Value* old_ptr,
                             const Value& new_v) {
     if (sink_)

@@ -10,8 +10,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace proto_automations {
 
@@ -29,27 +31,35 @@ public:
     void set_handlers(IHandlerRegistry* h) { handlers_ = h; }
     void set_emit_sink(IEmitSink* e) { emit_ = e; }
 
-    /** Replace active automation; on failure the previous spec is kept. */
-    LoadResult load_spec(const std::uint8_t* data, std::size_t len, std::string& err);
+    LoadResult load_spec(const std::string& name, const std::uint8_t* data, std::size_t len,
+                         std::string& err);
+    bool unload(const std::string& name);
+    bool pause(const std::string& name);
+    bool resume(const std::string& name);
 
-    /** Decode inbound protobuf payload described by msg_id and merge into state root, then run triggers. */
     void on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len);
-
-    /** Re-evaluate triggers (rolling windows, for-duration timers, level triggers). */
     void tick();
 
-    bool has_spec() const { return static_cast<bool>(spec_); }
-    const LoadedSpec* active_spec() const { return spec_.get(); }
+    bool has_automation(const std::string& name) const;
+    std::vector<std::string> automation_names() const;
+    bool is_paused(const std::string& name) const;
+    const LoadedSpec* active_spec(const std::string& name) const;
+
     StateTree& state() { return state_; }
     const StateTree& state() const { return state_; }
 
 private:
-    std::unique_ptr<LoadedSpec> spec_;
+    struct Slot {
+        std::unique_ptr<LoadedSpec> spec;
+        Decoder decoder;
+        Encoder encoder;
+        ExprEvaluator expr;
+        TriggerDispatcher triggers;
+        bool paused = false;
+    };
+
+    std::map<std::string, Slot> slots_;
     StateTree state_;
-    Decoder decoder_;
-    Encoder encoder_;
-    ExprEvaluator expr_;
-    TriggerDispatcher triggers_;
 
     IClock* clock_ = nullptr;
     IHandlerRegistry* handlers_ = nullptr;

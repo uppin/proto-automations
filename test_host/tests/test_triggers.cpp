@@ -42,7 +42,7 @@ TEST_CASE("Trigger EDGE fires on condition rising edge") {
     eng.set_handlers(&handlers);
 
     std::string err;
-    REQUIRE(eng.load_spec(blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("default", blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
 
     std::vector<std::uint8_t> pfalse;
     test::append_tag(pfalse, 1, 0);
@@ -94,7 +94,7 @@ TEST_CASE("min_interval_ms rate limits LEVEL trigger") {
     eng.set_clock(&clk);
     eng.set_handlers(&handlers);
     std::string err;
-    REQUIRE(eng.load_spec(blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.load_spec("default", blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
 
     eng.tick();
     REQUIRE(handlers.calls["tick"] == 1);

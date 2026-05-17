@@ -46,6 +46,7 @@ add_executable(unit_tests
   tests/test_expr_edge_duration_window.cpp
   tests/test_triggers.cpp
   tests/test_hot_reload.cpp
+  tests/test_engine.cpp
 )
 target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
 

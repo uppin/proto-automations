@@ -27,12 +27,37 @@ ProtoAutomations::ProtoAutomations() : registry_(std::make_unique<Registry>()) {
     engine_.set_emit_sink(registry_.get());
 }
 
-proto_automations::Engine::LoadResult ProtoAutomations::load_spec(const uint8_t* data, size_t len,
-                                                                  String& err_out) {
+ProtoAutomations::LoadResult ProtoAutomations::load_spec(const char* name, const uint8_t* data,
+                                                         size_t len, String& err_out) {
     std::string err;
-    auto r = engine_.load_spec(data, len, err);
+    auto r = engine_.load_spec(std::string(name), data, len, err);
     err_out = err.c_str();
     return r;
+}
+
+ProtoAutomations::LoadResult ProtoAutomations::load_spec(const uint8_t* data, size_t len,
+                                                         String& err_out) {
+    return load_spec("default", data, len, err_out);
+}
+
+bool ProtoAutomations::unload(const char* name) {
+    return engine_.unload(std::string(name));
+}
+
+bool ProtoAutomations::pause(const char* name) {
+    return engine_.pause(std::string(name));
+}
+
+bool ProtoAutomations::resume(const char* name) {
+    return engine_.resume(std::string(name));
+}
+
+bool ProtoAutomations::has_automation(const char* name) const {
+    return engine_.has_automation(std::string(name));
+}
+
+bool ProtoAutomations::is_paused(const char* name) const {
+    return engine_.is_paused(std::string(name));
 }
 
 void ProtoAutomations::on_message(uint32_t msg_id, const uint8_t* payload, size_t len) {

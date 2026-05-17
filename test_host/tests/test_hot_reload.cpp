@@ -40,9 +40,9 @@ TEST_CASE("Hot reload replaces spec; failed validate keeps previous") {
 
     Engine eng;
     std::string err;
-    REQUIRE(eng.load_spec(good.data(), good.size(), err) == Engine::LoadResult::kOk);
-    REQUIRE(eng.active_spec()->spec.root_msg_id == 7);
+    REQUIRE(eng.load_spec("default", good.data(), good.size(), err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.active_spec("default")->spec.root_msg_id == 7);
 
-    REQUIRE(eng.load_spec(badblob.data(), badblob.size(), err) == Engine::LoadResult::kValidateFailed);
-    REQUIRE(eng.active_spec()->spec.root_msg_id == 7);
+    REQUIRE(eng.load_spec("default", badblob.data(), badblob.size(), err) == Engine::LoadResult::kValidateFailed);
+    REQUIRE(eng.active_spec("default")->spec.root_msg_id == 7);
 }
