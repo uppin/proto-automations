@@ -81,6 +81,25 @@ void Engine::tick() {
     run_triggers();
 }
 
+void Engine::set_value(const std::vector<std::uint32_t>& path, Value val) {
+    state_.set_at_path(path, std::move(val));
+    run_triggers();
+}
+
+void Engine::set_values(std::vector<std::pair<std::vector<std::uint32_t>, Value>> assignments) {
+    for (auto& [path, val] : assignments)
+        state_.set_at_path(path, std::move(val));
+    run_triggers();
+}
+
+Engine::WatchId Engine::watch(const std::vector<std::uint32_t>& path, StateTree::WatchFn fn) {
+    return state_.watch(path, std::move(fn));
+}
+
+bool Engine::unwatch(WatchId id) {
+    return state_.unwatch(id);
+}
+
 bool Engine::has_automation(const std::string& name) const {
     return slots_.count(name) > 0;
 }

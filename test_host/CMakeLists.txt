@@ -47,6 +47,8 @@ add_executable(unit_tests
   tests/test_triggers.cpp
   tests/test_hot_reload.cpp
   tests/test_engine.cpp
+  tests/test_external_state_api.cpp
+  tests/test_state_tree_watch.cpp
 )
 target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
 

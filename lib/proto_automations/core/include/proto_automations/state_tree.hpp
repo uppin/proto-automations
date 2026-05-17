@@ -2,23 +2,22 @@
 
 #include "proto_automations/value.hpp"
 
+#include <cstdint>
 #include <functional>
+#include <map>
 #include <vector>
 
 namespace proto_automations {
 
-/**
- * Root state as a MESSAGE Value. Path is a chain of field tags from root.
- * Emits optional notifications when a leaf value at `path` is replaced (including root replace).
- */
 class StateTree {
 public:
-    using ChangeFn =
-        std::function<void(const std::vector<std::uint32_t>& path, const Value* old_v, const Value& new_v)>;
+    using WatchId = std::uint32_t;
+    using WatchFn = std::function<void(const Value* old_v, const Value& new_v)>;
 
     StateTree();
 
-    void set_change_sink(ChangeFn fn);
+    WatchId watch(const std::vector<std::uint32_t>& path, WatchFn fn);
+    bool unwatch(WatchId id);
 
     /** Replace entire root message content (root stays kMessage). */
     void replace_root_message(Value message_value);
@@ -37,8 +36,14 @@ public:
     bool set_at_path(const std::vector<std::uint32_t>& path, Value leaf);
 
 private:
+    struct WatchEntry {
+        std::vector<std::uint32_t> path;
+        WatchFn fn;
+    };
+
     Value root_;
-    ChangeFn sink_;
+    std::map<WatchId, WatchEntry> watches_;
+    WatchId next_id_ = 1;
 
     static Value* navigate_mut(Value* cur, const std::vector<std::uint32_t>& path, std::size_t depth);
     static const Value* navigate_const(const Value* cur, const std::vector<std::uint32_t>& path,

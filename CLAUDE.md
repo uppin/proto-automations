@@ -82,7 +82,7 @@ Hexagonal (ports & adapters) pattern:
 
 1. **Transport** — raw protobuf bytes + message ID
 2. **Wire decoder** — dynamic decode with minimal descriptor (not full `descriptor.proto`)
-3. **StateTree** — typed `Value` tree of decoded message state; supports `merge_message` for per-field merge without replacing the root
+3. **StateTree** — typed `Value` tree of decoded message state; supports `merge_message` for per-field merge without replacing the root; path-specific `watch`/`unwatch` for change notifications
 4. **ExprEvaluator** — flat expression DAG (comparisons, logic, arithmetic, edges, ForDuration, window aggregates)
 5. **Triggers** — evaluate conditions and dispatch actions
 6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink` interfaces for testability
@@ -95,6 +95,8 @@ Hexagonal (ports & adapters) pattern:
 - **Broadcast** — `on_message` tries each non-paused slot's decoder; first successful decode merges fields into the shared tree, then all non-paused triggers run.
 - **Lifecycle** — `load_spec(name, ...)` adds/replaces; `unload(name)` removes; `pause(name)` / `resume(name)` freeze/thaw trigger evaluation while preserving evaluator state (edge slots, duration timers).
 - **Overlapping msg_ids** — if two automations define the same `msg_id` with different structures, behavior is undefined (first-decode-wins). Avoid this.
+- **External state** — `set_value(path, val)` sets a single value and re-evaluates triggers; `set_values(assignments)` batches multiple sets before a single trigger pass. Both are available on `Engine` and `ProtoAutomations`.
+- **Path watches** — `watch(path, fn) → WatchId` registers a callback for changes at an exact path; `unwatch(id)` removes it. Watches fire on `set_at_path`, `merge_message`, `replace_root_message`, and trigger `SET_STATE` actions. Unwatch during a callback is safe.
 
 The `ProtoAutomations` Arduino facade uses `Engine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
 
