@@ -156,10 +156,17 @@ message Trigger {
   uint64 min_interval_ms = 4;
 }
 
+message HeldValueBinding {
+  repeated uint32 source_path = 1;
+  repeated uint32 output_path = 2;
+  uint64 hold_ms = 3;
+}
+
 message AutomationSpec {
   repeated MessageDescriptor messages = 1;
   uint32 root_msg_id = 2;
   repeated ExprNode expr_nodes = 3;
   repeated NamedExpr named_exprs = 4;
   repeated Trigger triggers = 5;
+  repeated HeldValueBinding held_values = 6;
 }

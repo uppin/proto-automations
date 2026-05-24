@@ -169,6 +169,14 @@ typedef struct _proto_automations_Trigger {
     uint64_t min_interval_ms;
 } proto_automations_Trigger;
 
+typedef struct _proto_automations_HeldValueBinding {
+    pb_size_t source_path_count;
+    uint32_t *source_path;
+    pb_size_t output_path_count;
+    uint32_t *output_path;
+    uint64_t hold_ms;
+} proto_automations_HeldValueBinding;
+
 typedef struct _proto_automations_AutomationSpec {
     pb_size_t messages_count;
     struct _proto_automations_MessageDescriptor *messages;
@@ -179,6 +187,8 @@ typedef struct _proto_automations_AutomationSpec {
     struct _proto_automations_NamedExpr *named_exprs;
     pb_size_t triggers_count;
     struct _proto_automations_Trigger *triggers;
+    pb_size_t held_values_count;
+    struct _proto_automations_HeldValueBinding *held_values;
 } proto_automations_AutomationSpec;
 
 
@@ -240,6 +250,7 @@ extern "C" {
 
 
 
+
 /* Initializer values for message structs */
 #define proto_automations_FieldDescriptor_init_default {0, NULL, _proto_automations_ScalarKind_MIN, 0, 0}
 #define proto_automations_MessageDescriptor_init_default {0, NULL, 0, NULL}
@@ -252,7 +263,8 @@ extern "C" {
 #define proto_automations_SetStateAction_init_default {0, NULL, 0}
 #define proto_automations_Action_init_default    {0, {proto_automations_CallHandlerAction_init_default}}
 #define proto_automations_Trigger_init_default   {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
-#define proto_automations_AutomationSpec_init_default {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL}
+#define proto_automations_HeldValueBinding_init_default {0, NULL, 0, NULL, 0}
+#define proto_automations_AutomationSpec_init_default {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL, 0, NULL}
 #define proto_automations_FieldDescriptor_init_zero {0, NULL, _proto_automations_ScalarKind_MIN, 0, 0}
 #define proto_automations_MessageDescriptor_init_zero {0, NULL, 0, NULL}
 #define proto_automations_ScalarConst_init_zero  {0, {0}}
@@ -264,7 +276,8 @@ extern "C" {
 #define proto_automations_SetStateAction_init_zero {0, NULL, 0}
 #define proto_automations_Action_init_zero       {0, {proto_automations_CallHandlerAction_init_zero}}
 #define proto_automations_Trigger_init_zero      {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
-#define proto_automations_AutomationSpec_init_zero {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL}
+#define proto_automations_HeldValueBinding_init_zero {0, NULL, 0, NULL, 0}
+#define proto_automations_AutomationSpec_init_zero {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL, 0, NULL}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define proto_automations_FieldDescriptor_tag_tag 1
@@ -311,11 +324,15 @@ extern "C" {
 #define proto_automations_Trigger_actions_tag    2
 #define proto_automations_Trigger_fire_mode_tag  3
 #define proto_automations_Trigger_min_interval_ms_tag 4
+#define proto_automations_HeldValueBinding_source_path_tag 1
+#define proto_automations_HeldValueBinding_output_path_tag 2
+#define proto_automations_HeldValueBinding_hold_ms_tag 3
 #define proto_automations_AutomationSpec_messages_tag 1
 #define proto_automations_AutomationSpec_root_msg_id_tag 2
 #define proto_automations_AutomationSpec_expr_nodes_tag 3
 #define proto_automations_AutomationSpec_named_exprs_tag 4
 #define proto_automations_AutomationSpec_triggers_tag 5
+#define proto_automations_AutomationSpec_held_values_tag 6
 
 /* Struct field encoding specification for nanopb */
 #define proto_automations_FieldDescriptor_FIELDLIST(X, a) \
@@ -415,18 +432,27 @@ X(a, STATIC,   SINGULAR, UINT64,   min_interval_ms,   4)
 #define proto_automations_Trigger_DEFAULT NULL
 #define proto_automations_Trigger_actions_MSGTYPE proto_automations_Action
 
+#define proto_automations_HeldValueBinding_FIELDLIST(X, a) \
+X(a, POINTER,  REPEATED, UINT32,   source_path,       1) \
+X(a, POINTER,  REPEATED, UINT32,   output_path,       2) \
+X(a, STATIC,   SINGULAR, UINT64,   hold_ms,           3)
+#define proto_automations_HeldValueBinding_CALLBACK NULL
+#define proto_automations_HeldValueBinding_DEFAULT NULL
+
 #define proto_automations_AutomationSpec_FIELDLIST(X, a) \
 X(a, POINTER,  REPEATED, MESSAGE,  messages,          1) \
 X(a, STATIC,   SINGULAR, UINT32,   root_msg_id,       2) \
 X(a, POINTER,  REPEATED, MESSAGE,  expr_nodes,        3) \
 X(a, POINTER,  REPEATED, MESSAGE,  named_exprs,       4) \
-X(a, POINTER,  REPEATED, MESSAGE,  triggers,          5)
+X(a, POINTER,  REPEATED, MESSAGE,  triggers,          5) \
+X(a, POINTER,  REPEATED, MESSAGE,  held_values,       6)
 #define proto_automations_AutomationSpec_CALLBACK NULL
 #define proto_automations_AutomationSpec_DEFAULT NULL
 #define proto_automations_AutomationSpec_messages_MSGTYPE proto_automations_MessageDescriptor
 #define proto_automations_AutomationSpec_expr_nodes_MSGTYPE proto_automations_ExprNode
 #define proto_automations_AutomationSpec_named_exprs_MSGTYPE proto_automations_NamedExpr
 #define proto_automations_AutomationSpec_triggers_MSGTYPE proto_automations_Trigger
+#define proto_automations_AutomationSpec_held_values_MSGTYPE proto_automations_HeldValueBinding
 
 extern const pb_msgdesc_t proto_automations_FieldDescriptor_msg;
 extern const pb_msgdesc_t proto_automations_MessageDescriptor_msg;
@@ -439,6 +465,7 @@ extern const pb_msgdesc_t proto_automations_EmitMessageAction_msg;
 extern const pb_msgdesc_t proto_automations_SetStateAction_msg;
 extern const pb_msgdesc_t proto_automations_Action_msg;
 extern const pb_msgdesc_t proto_automations_Trigger_msg;
+extern const pb_msgdesc_t proto_automations_HeldValueBinding_msg;
 extern const pb_msgdesc_t proto_automations_AutomationSpec_msg;
 
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
@@ -453,6 +480,7 @@ extern const pb_msgdesc_t proto_automations_AutomationSpec_msg;
 #define proto_automations_SetStateAction_fields &proto_automations_SetStateAction_msg
 #define proto_automations_Action_fields &proto_automations_Action_msg
 #define proto_automations_Trigger_fields &proto_automations_Trigger_msg
+#define proto_automations_HeldValueBinding_fields &proto_automations_HeldValueBinding_msg
 #define proto_automations_AutomationSpec_fields &proto_automations_AutomationSpec_msg
 
 /* Maximum encoded size of messages (where known) */
@@ -467,6 +495,7 @@ extern const pb_msgdesc_t proto_automations_AutomationSpec_msg;
 /* proto_automations_SetStateAction_size depends on runtime parameters */
 /* proto_automations_Action_size depends on runtime parameters */
 /* proto_automations_Trigger_size depends on runtime parameters */
+/* proto_automations_HeldValueBinding_size depends on runtime parameters */
 /* proto_automations_AutomationSpec_size depends on runtime parameters */
 
 #ifdef __cplusplus

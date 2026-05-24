@@ -1,6 +1,7 @@
 #pragma once
 
 #include "proto_automations/decoder.hpp"
+#include "proto_automations/derived_value.hpp"
 #include "proto_automations/encoder.hpp"
 #include "proto_automations/evaluator.hpp"
 #include "proto_automations/loaded_spec.hpp"
@@ -63,8 +64,14 @@ private:
         Encoder encoder;
         ExprEvaluator expr;
         TriggerDispatcher triggers;
+        std::vector<std::unique_ptr<DerivedValue>> derived_values;
+        std::vector<WatchId> derived_watch_ids;
         bool paused = false;
     };
+
+    void setup_derived_values(Slot& slot);
+    void teardown_derived_values(Slot& slot);
+    bool is_derived_output(const std::vector<std::uint32_t>& path) const;
 
     std::map<std::string, Slot> slots_;
     StateTree state_;

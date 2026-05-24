@@ -39,6 +39,9 @@ PB_BIND(proto_automations_Action, proto_automations_Action, AUTO)
 PB_BIND(proto_automations_Trigger, proto_automations_Trigger, AUTO)
 
 
+PB_BIND(proto_automations_HeldValueBinding, proto_automations_HeldValueBinding, AUTO)
+
+
 PB_BIND(proto_automations_AutomationSpec, proto_automations_AutomationSpec, AUTO)
 
 
