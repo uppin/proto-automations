@@ -4,6 +4,7 @@
 #include "proto_automations/encoder.hpp"
 #include "proto_automations/evaluator.hpp"
 #include "proto_automations/loaded_spec.hpp"
+#include "proto_automations/metrics.hpp"
 #include "proto_automations/ports.hpp"
 #include "proto_automations/state_tree.hpp"
 #include "proto_automations/trigger_dispatcher.hpp"
@@ -56,6 +57,12 @@ public:
     StateTree& state() { return state_; }
     const StateTree& state() const { return state_; }
 
+    const Metrics& metrics() const { return global_metrics_; }
+    const Metrics* automation_metrics(const std::string& name) const;
+    void reset_metrics();
+    void reset_metrics(const std::string& name);
+    static std::uint32_t automation_metrics_tag(const std::string& name);
+
 private:
     struct Slot {
         std::unique_ptr<LoadedSpec> spec;
@@ -73,8 +80,16 @@ private:
     IHandlerRegistry* handlers_ = nullptr;
     IEmitSink* emit_ = nullptr;
 
+    Metrics global_metrics_;
+    std::map<std::string, Metrics> auto_metrics_;
+    Metrics prev_synced_global_;
+    std::map<std::string, Metrics> prev_synced_auto_;
+
     std::uint64_t now_ms() const;
     void run_triggers();
+    void sync_metrics();
+    static void sync_one(StateTree& state, const Metrics& cur, Metrics& prev,
+                         const std::vector<std::uint32_t>& base);
 };
 
 } // namespace proto_automations

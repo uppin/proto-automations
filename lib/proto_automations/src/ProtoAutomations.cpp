@@ -93,6 +93,22 @@ bool ProtoAutomations::unwatch(WatchId id) {
     return engine_.unwatch(id);
 }
 
+const proto_automations::Metrics& ProtoAutomations::metrics() const {
+    return engine_.metrics();
+}
+
+const proto_automations::Metrics* ProtoAutomations::automation_metrics(const char* name) const {
+    return engine_.automation_metrics(std::string(name));
+}
+
+void ProtoAutomations::reset_metrics() {
+    engine_.reset_metrics();
+}
+
+void ProtoAutomations::reset_metrics(const char* name) {
+    engine_.reset_metrics(std::string(name));
+}
+
 std::uint64_t ProtoAutomations::now_ms() const {
     return static_cast<std::uint64_t>(millis());
 }

@@ -98,6 +98,8 @@ Hexagonal (ports & adapters) pattern:
 - **External state** — `set_value(path, val)` sets a single value and re-evaluates triggers; `set_values(assignments)` batches multiple sets before a single trigger pass. Both are available on `Engine` and `ProtoAutomations`.
 - **Path watches** — `watch(path, fn) → WatchId` registers a callback for changes at an exact path; `unwatch(id)` removes it. Watches fire on `set_at_path`, `merge_message`, `replace_root_message`, and trigger `SET_STATE` actions. Unwatch during a callback is safe.
 
+- **Metrics** — `Engine` tracks 12 operational counters (messages received/decoded, state changes, triggers fired/evaluated, actions executed by type, ticks, watch notifications, spec loads). `metrics()` returns global counters; `automation_metrics(name)` returns per-automation counters. Metrics are synced to the state tree at reserved paths under tag `0xFFFE`, so automations can reference them via `FIELD_REF` expressions. `reset_metrics()` zeros all counters and state tree values.
+
 The `ProtoAutomations` Arduino facade uses `Engine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
 
 ## Documentation Hierarchy
