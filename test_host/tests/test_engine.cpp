@@ -498,6 +498,69 @@ TEST_CASE("on_message with no automations loaded does nothing") {
     CHECK(handlers.calls.empty());
 }
 
+TEST_CASE("load_spec_from_tree adopts static spec without pb_decode") {
+    static proto_automations_MessageDescriptor messages[1];
+    static proto_automations_FieldDescriptor msg_fields[1];
+    static proto_automations_ExprNode expr_nodes[2];
+    static uint32_t field_path[1];
+    static uint32_t edge_child[1];
+    static proto_automations_Trigger triggers[1];
+    static proto_automations_Action actions[1];
+
+    static proto_automations_AutomationSpec tree =
+        proto_automations_AutomationSpec_init_zero;
+    static bool init = false;
+    if (!init) {
+        tree.messages = messages;
+        tree.messages_count = 1;
+        messages[0].id = 1;
+        messages[0].fields = msg_fields;
+        messages[0].fields_count = 1;
+        msg_fields[0].tag = 1;
+        msg_fields[0].kind = proto_automations_ScalarKind_SCALAR_KIND_BOOL;
+        tree.root_msg_id = 1;
+
+        tree.expr_nodes = expr_nodes;
+        tree.expr_nodes_count = 2;
+        expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+        expr_nodes[0].field_path = field_path;
+        expr_nodes[0].field_path_count = 1;
+        field_path[0] = 1;
+
+        expr_nodes[1].kind = proto_automations_ExprKind_EXPR_KIND_EDGE;
+        expr_nodes[1].edge_kind = proto_automations_EdgeKind_EDGE_KIND_RISING;
+        expr_nodes[1].child_indices = edge_child;
+        expr_nodes[1].child_indices_count = 1;
+        edge_child[0] = 0;
+
+        tree.triggers = triggers;
+        tree.triggers_count = 1;
+        triggers[0].condition_root = 1;
+        triggers[0].fire_mode = proto_automations_FireMode_FIRE_MODE_EDGE;
+        triggers[0].actions = actions;
+        triggers[0].actions_count = 1;
+        actions[0].which_kind = proto_automations_Action_call_handler_tag;
+        actions[0].kind.call_handler.name = const_cast<char*>("on_press");
+
+        init = true;
+    }
+
+    Engine eng;
+    std::string err;
+    FakeHandlers handlers;
+    eng.set_handlers(&handlers);
+
+    REQUIRE(eng.load_spec_from_tree("static_builtin", tree, err) == Engine::LoadResult::kOk);
+    REQUIRE(eng.has_automation("static_builtin"));
+
+    std::vector<std::uint8_t> payload;
+    append_tag(payload, 1, 0);
+    append_varint(payload, 1);
+    eng.on_message(1, payload.data(), payload.size());
+    eng.tick();
+    CHECK(handlers.calls["on_press"] == 1);
+}
+
 TEST_CASE("load_spec with corrupt data returns kDecodeFailed") {
     Engine eng;
     std::string err;
