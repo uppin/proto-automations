@@ -1,4 +1,5 @@
 #include "proto_automations/engine.hpp"
+#include "proto_automations/held_value.hpp"
 
 namespace proto_automations {
 
@@ -20,10 +21,12 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
 
     auto it = slots_.find(name);
     if (it != slots_.end()) {
+        teardown_derived_values(it->second);
         it->second.spec = std::move(candidate);
         it->second.expr.reset(it->second.spec->spec.expr_nodes_count);
         it->second.triggers.reset(it->second.spec->spec.triggers_count);
         it->second.paused = false;
+        setup_derived_values(it->second);
         auto_metrics_[name].reset();
         prev_synced_auto_[name].reset();
     } else {
@@ -31,7 +34,8 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
         slot.spec = std::move(candidate);
         slot.expr.reset(slot.spec->spec.expr_nodes_count);
         slot.triggers.reset(slot.spec->spec.triggers_count);
-        slots_.emplace(name, std::move(slot));
+        auto [ins, _] = slots_.emplace(name, std::move(slot));
+        setup_derived_values(ins->second);
         auto_metrics_[name] = Metrics{};
         prev_synced_auto_[name] = Metrics{};
     }
@@ -40,8 +44,11 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
 }
 
 bool Engine::unload(const std::string& name) {
-    if (slots_.erase(name) == 0)
+    auto it = slots_.find(name);
+    if (it == slots_.end())
         return false;
+    teardown_derived_values(it->second);
+    slots_.erase(it);
     auto_metrics_.erase(name);
     prev_synced_auto_.erase(name);
     return true;
@@ -99,12 +106,21 @@ void Engine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::
 void Engine::tick() {
     sync_metrics();
     ++global_metrics_.ticks;
+    const std::uint64_t t = now_ms();
+    for (auto& [name, slot] : slots_) {
+        if (slot.paused)
+            continue;
+        for (auto& dv : slot.derived_values)
+            dv->tick(t);
+    }
     run_triggers();
     sync_metrics();
 }
 
 void Engine::set_value(const std::vector<std::uint32_t>& path, Value val) {
     sync_metrics();
+    if (is_derived_output(path))
+        return;
     state_.set_at_path(path, std::move(val));
     ++global_metrics_.state_changes;
     run_triggers();
@@ -114,8 +130,10 @@ void Engine::set_value(const std::vector<std::uint32_t>& path, Value val) {
 void Engine::set_values(std::vector<std::pair<std::vector<std::uint32_t>, Value>> assignments) {
     sync_metrics();
     for (auto& [path, val] : assignments) {
-        state_.set_at_path(path, std::move(val));
-        ++global_metrics_.state_changes;
+        if (!is_derived_output(path)) {
+            state_.set_at_path(path, std::move(val));
+            ++global_metrics_.state_changes;
+        }
     }
     run_triggers();
     sync_metrics();
@@ -256,6 +274,46 @@ void Engine::run_triggers() {
         slot.triggers.dispatch(*slot.spec, slot.expr, state_, t, handlers_, emit_, slot.encoder,
                                err, &global_metrics_, am);
     }
+}
+
+void Engine::setup_derived_values(Slot& slot) {
+    const auto& spec = slot.spec->spec;
+    for (pb_size_t i = 0; i < spec.held_values_count; ++i) {
+        const auto& hv = spec.held_values[i];
+        std::vector<std::uint32_t> src(hv.source_path, hv.source_path + hv.source_path_count);
+        std::vector<std::uint32_t> out(hv.output_path, hv.output_path + hv.output_path_count);
+
+        auto runner = std::make_unique<HeldValueRunner>(
+            state_, *clock_, std::move(src), std::move(out), hv.hold_ms);
+
+        DerivedValue* ptr = runner.get();
+        for (const auto& sp : ptr->source_paths()) {
+            auto wid = state_.watch(sp, [ptr, &slot](const Value*, const Value&) {
+                if (!slot.paused)
+                    ptr->on_source_changed();
+            });
+            slot.derived_watch_ids.push_back(wid);
+        }
+
+        slot.derived_values.push_back(std::move(runner));
+    }
+}
+
+void Engine::teardown_derived_values(Slot& slot) {
+    for (auto wid : slot.derived_watch_ids)
+        state_.unwatch(wid);
+    slot.derived_watch_ids.clear();
+    slot.derived_values.clear();
+}
+
+bool Engine::is_derived_output(const std::vector<std::uint32_t>& path) const {
+    for (const auto& [name, slot] : slots_) {
+        for (const auto& dv : slot.derived_values) {
+            if (dv->output_path() == path)
+                return true;
+        }
+    }
+    return false;
 }
 
 } // namespace proto_automations

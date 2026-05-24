@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <set>
+#include <vector>
 
 namespace proto_automations {
 
@@ -195,6 +196,42 @@ bool LoadedSpec::validate(std::string& err) const {
     for (pb_size_t i = 0; i < spec.named_exprs_count; ++i) {
         if (!valid_expr_ref(ec, spec.named_exprs[i].root_node)) {
             err = "named expr root invalid";
+            return false;
+        }
+    }
+
+    static constexpr pb_size_t kMaxPathDepth = 8;
+    std::set<std::vector<std::uint32_t>> seen_outputs;
+    for (pb_size_t i = 0; i < spec.held_values_count; ++i) {
+        const auto& hv = spec.held_values[i];
+        if (hv.source_path_count == 0) {
+            err = "held_value empty source_path";
+            return false;
+        }
+        if (hv.output_path_count == 0) {
+            err = "held_value empty output_path";
+            return false;
+        }
+        if (hv.source_path_count > kMaxPathDepth) {
+            err = "held_value source_path exceeds max depth";
+            return false;
+        }
+        if (hv.output_path_count > kMaxPathDepth) {
+            err = "held_value output_path exceeds max depth";
+            return false;
+        }
+        if (hv.hold_ms == 0) {
+            err = "held_value hold_ms must be > 0";
+            return false;
+        }
+        std::vector<std::uint32_t> src(hv.source_path, hv.source_path + hv.source_path_count);
+        std::vector<std::uint32_t> out(hv.output_path, hv.output_path + hv.output_path_count);
+        if (src == out) {
+            err = "held_value source_path == output_path";
+            return false;
+        }
+        if (!seen_outputs.insert(out).second) {
+            err = "held_value duplicate output_path";
             return false;
         }
     }

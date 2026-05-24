@@ -11,6 +11,9 @@ proto_automations.AutomationSpec.messages     type:FT_POINTER
 proto_automations.AutomationSpec.expr_nodes   type:FT_POINTER
 proto_automations.AutomationSpec.named_exprs  type:FT_POINTER
 proto_automations.AutomationSpec.triggers     type:FT_POINTER
+proto_automations.AutomationSpec.held_values  type:FT_POINTER
+proto_automations.HeldValueBinding.source_path type:FT_POINTER
+proto_automations.HeldValueBinding.output_path type:FT_POINTER
 
 # String fields → FT_POINTER (unbounded)
 proto_automations.FieldDescriptor.name      type:FT_POINTER

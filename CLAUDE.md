@@ -93,10 +93,12 @@ Hexagonal (ports & adapters) pattern:
 
 - **Shared state** — all automations evaluate against one `StateTree`. A `SetStateAction` from one automation is visible to all others.
 - **Broadcast** — `on_message` tries each non-paused slot's decoder; first successful decode merges fields into the shared tree, then all non-paused triggers run.
-- **Lifecycle** — `load_spec(name, ...)` adds/replaces; `unload(name)` removes; `pause(name)` / `resume(name)` freeze/thaw trigger evaluation while preserving evaluator state (edge slots, duration timers).
+- **Lifecycle** — `load_spec(name, ...)` adds/replaces; `unload(name)` removes; `pause(name)` / `resume(name)` freeze/thaw trigger evaluation and derived value processing while preserving evaluator state (edge slots, duration timers).
 - **Overlapping msg_ids** — if two automations define the same `msg_id` with different structures, behavior is undefined (first-decode-wins). Avoid this.
-- **External state** — `set_value(path, val)` sets a single value and re-evaluates triggers; `set_values(assignments)` batches multiple sets before a single trigger pass. Both are available on `Engine` and `ProtoAutomations`.
+- **External state** — `set_value(path, val)` sets a single value and re-evaluates triggers; `set_values(assignments)` batches multiple sets before a single trigger pass. Writes to derived output paths are silently skipped. Both are available on `Engine` and `ProtoAutomations`.
 - **Path watches** — `watch(path, fn) → WatchId` registers a callback for changes at an exact path; `unwatch(id)` removes it. Watches fire on `set_at_path`, `merge_message`, `replace_root_message`, and trigger `SET_STATE` actions. Unwatch during a callback is safe.
+- **Derived values** — `DerivedValue` is an abstract base class for engine-managed, read-only state tree leaves computed from source paths. Each `Slot` owns a vector of `DerivedValue` instances created from spec bindings at `load_spec` time. Source paths are watched via `StateTree::watch`; derived values tick before `run_triggers()` so triggers can react to derived state in the same cycle. Output paths are protected from external writes.
+- **HeldValue** — `HeldValueRunner : DerivedValue` is a time-gated bool latch. A source path held truthy for `hold_ms` asserts the output; release deasserts immediately. Declared in `AutomationSpec.held_values` (field 6). Idempotent output writes (no state tree churn when value unchanged). Max 8 path depth per binding.
 
 - **Metrics** — `Engine` tracks 12 operational counters (messages received/decoded, state changes, triggers fired/evaluated, actions executed by type, ticks, watch notifications, spec loads). `metrics()` returns global counters; `automation_metrics(name)` returns per-automation counters. Metrics are synced to the state tree at reserved paths under tag `0xFFFE`, so automations can reference them via `FIELD_REF` expressions. `reset_metrics()` zeros all counters and state tree values.
 

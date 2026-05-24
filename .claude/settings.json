@@ -20,7 +20,8 @@
       "Bash(g++ *)",
       "Bash(protoc *)",
       "Bash(./build/unit_tests)",
-      "Bash(./build/unit_tests *)"
+      "Bash(./build/unit_tests *)",
+      "Bash(./scripts/gen_nanopb.sh)"
     ],
     "deny": [
       "Bash(git push --force*)",

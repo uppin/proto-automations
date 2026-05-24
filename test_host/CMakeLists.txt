@@ -22,6 +22,7 @@ add_library(proto_automations_core STATIC
   ../lib/proto_automations/core/src/evaluator.cpp
   ../lib/proto_automations/core/src/trigger_dispatcher.cpp
   ../lib/proto_automations/core/src/engine.cpp
+  ../lib/proto_automations/core/src/held_value.cpp
 )
 target_include_directories(proto_automations_core PUBLIC
   ../lib/proto_automations/core/include
@@ -49,6 +50,7 @@ add_executable(unit_tests
   tests/test_engine.cpp
   tests/test_external_state_api.cpp
   tests/test_state_tree_watch.cpp
+  tests/test_held_value.cpp
   tests/test_metrics.cpp
 )
 target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)

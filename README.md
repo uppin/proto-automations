@@ -14,12 +14,16 @@ flowchart LR
   subgraph engine [Core engine]
     D[Wire decoder]
     ST[StateTree]
+    DV[DerivedValues]
     EV[ExprEvaluator]
     TR[Triggers]
   end
   T -->|payload + msg id| D
   S -->|AutomationSpec| EV
+  S -->|held_values| DV
   D --> ST
+  ST --> DV
+  DV --> ST
   ST --> EV
   EV --> TR
   TR --> H
@@ -27,12 +31,31 @@ flowchart LR
 
 1. **Inbound message** (raw protobuf bytes + message id) is decoded with a **minimal dynamic descriptor** (`MessageDescriptor` / `FieldDescriptor` in [`proto/automation_spec.proto`](proto/automation_spec.proto)), not full `descriptor.proto`.
 2. Decoded fields populate a **typed [`Value`](lib/proto_automations/core/include/proto_automations/value.hpp) tree** in [`StateTree`](lib/proto_automations/core/include/proto_automations/state_tree.hpp).
-3. **Triggers** evaluate a flat **expression DAG** (`expr_nodes[]`) including comparisons, logic, arithmetic, edges, `ForDuration`, and sliding-window aggregates.
-4. Actions call **registered C++ handlers** and/or **emit encoded protobuf** via [`IEmitSink`](lib/proto_automations/core/include/proto_automations/ports.hpp).
+3. **Derived values** ([`DerivedValue`](lib/proto_automations/core/include/proto_automations/derived_value.hpp)) subscribe to source paths in the state tree and write computed, read-only output leaves. See [Derived values](#derived-values) below.
+4. **Triggers** evaluate a flat **expression DAG** (`expr_nodes[]`) including comparisons, logic, arithmetic, edges, `ForDuration`, and sliding-window aggregates.
+5. Actions call **registered C++ handlers** and/or **emit encoded protobuf** via [`IEmitSink`](lib/proto_automations/core/include/proto_automations/ports.hpp).
+
+## Derived values
+
+[`DerivedValue`](lib/proto_automations/core/include/proto_automations/derived_value.hpp) is an abstract base class for engine-managed, read-only state tree leaves computed from source paths. Derived values are declared in `AutomationSpec`, created on `load_spec`, and destroyed on `unload` or replace. External writes to derived output paths via `set_value` / `set_values` are silently skipped.
+
+### HeldValue
+
+[`HeldValueRunner`](lib/proto_automations/core/include/proto_automations/held_value.hpp) is a time-gated bool latch — the first concrete `DerivedValue` type. A source path held truthy for `hold_ms` asserts the `Bool` output; release deasserts immediately.
+
+```protobuf
+message HeldValueBinding {
+  repeated uint32 source_path = 1;  // bool-like source (as_bool(); missing = false)
+  repeated uint32 output_path = 2;  // engine-written Bool leaf
+  uint64 hold_ms = 3;               // minimum hold duration (ms)
+}
+```
+
+Bindings are declared in `AutomationSpec.held_values` (field 6). On each `Engine::tick()`, derived values advance before triggers, so trigger conditions can react to derived state in the same cycle. Source path changes also sync immediately via `StateTree::watch`.
 
 ## Hot reload
 
-[`Engine::load_spec`](lib/proto_automations/core/include/proto_automations/engine.hpp) decodes a new `AutomationSpec`, validates indices, then atomically replaces the active spec. On decode/validate failure the previous spec remains. **State is reset** on successful reload (no carry-over), matching a simple “replace automation” contract.
+[`Engine::load_spec`](lib/proto_automations/core/include/proto_automations/engine.hpp) decodes a new `AutomationSpec`, validates indices, then atomically replaces the active spec. On decode/validate failure the previous spec remains. **State is reset** on successful reload (no carry-over), matching a simple “replace automation” contract. Derived value runners are destroyed and recreated from the new spec.
 
 ## Layout
 
