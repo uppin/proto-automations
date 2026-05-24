@@ -49,6 +49,11 @@ public:
     WatchId watch(const std::vector<uint32_t>& path, WatchFn fn);
     bool unwatch(WatchId id);
 
+    const proto_automations::Metrics& metrics() const;
+    const proto_automations::Metrics* automation_metrics(const char* name) const;
+    void reset_metrics();
+    void reset_metrics(const char* name);
+
     proto_automations::Engine& engine() { return engine_; }
 
     std::uint64_t now_ms() const override;
