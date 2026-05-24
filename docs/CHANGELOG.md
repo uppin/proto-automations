@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-05-24 — Task Queue: Decoupled Engine Execution
+
+Engine entry points (`on_message`, `tick`, `set_value`, `set_values`) enqueue `Task` variants into an `ITaskQueue` port and auto-drain.
+
+- `ITaskQueue` port interface with `enqueue`, `dequeue`, `empty` — follows hexagonal pattern
+- `InMemoryTaskQueue` default FIFO implementation using `std::deque<Task>`
+- `Task = std::variant<MessageTask, SetValueTask, SetValuesTask, TickTask>` — closed set, no heap polymorphism
+- `Engine::set_task_queue(ITaskQueue*)` injects custom queue; default is owned by value
+- Drain re-entrancy guard: watch callbacks that call `set_value()` enqueue rather than recurse
+- Internal mutations (SET_STATE actions, derived values, metrics sync) remain synchronous
+- `PA_DEBUG_PRINT` macro for opt-in debug output (`debug.hpp`)
+- 18 new tests (5 acceptance + 13 unit)
+
+**Files added**: `task_queue.hpp`, `debug.hpp`, `test_task_queue.cpp`
+**Files modified**: `engine.hpp`, `engine.cpp`, `CMakeLists.txt`
+
 ## 2026-05-17 — External State API: Value Setting & Path Watches
 
 Added programmatic value setting and path-specific change subscriptions at all API levels.

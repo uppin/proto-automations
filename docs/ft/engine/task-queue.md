@@ -69,11 +69,9 @@ No new API. The facade forwards to Engine, which uses its default `InMemoryTaskQ
 - `drain()` has a re-entrancy guard: if already draining, `drain()` is a no-op (the enqueued task is processed by the outer drain loop)
 - Internal `set_at_path()` calls (SET_STATE actions, derived value outputs, metrics sync) remain synchronous — they do not go through the queue
 
-## Behavioral Change: Watch Callback Re-entrancy
+## Watch Callback Re-entrancy
 
-Today, a watch callback that calls `Engine::set_value()` executes immediately (nested call stack). With the task queue, `set_value()` enqueues a `SetValueTask`, and the drain re-entrancy guard defers it until after the current task's trigger evaluation completes.
-
-Effect: watch callbacks that relied on immediate re-entrant `set_value()` processing now see deferred execution. The state change happens in the same drain cycle but after the current task finishes.
+A watch callback that calls `Engine::set_value()` enqueues a `SetValueTask` rather than executing immediately. The drain re-entrancy guard defers it until after the current task's trigger evaluation completes. The state change happens in the same drain cycle but after the current task finishes.
 
 ## Constraints
 
