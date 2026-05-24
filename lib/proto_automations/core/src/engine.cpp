@@ -34,8 +34,8 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
         slot.spec = std::move(candidate);
         slot.expr.reset(slot.spec->spec.expr_nodes_count);
         slot.triggers.reset(slot.spec->spec.triggers_count);
-        setup_derived_values(slot);
-        slots_.emplace(name, std::move(slot));
+        auto [ins, _] = slots_.emplace(name, std::move(slot));
+        setup_derived_values(ins->second);
         auto_metrics_[name] = Metrics{};
         prev_synced_auto_[name] = Metrics{};
     }

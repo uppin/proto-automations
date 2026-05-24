@@ -255,6 +255,12 @@ TEST_CASE("HeldValue: paused spec stops held value processing") {
     eng.tick();
 
     out = eng.state().get_at_path({20});
+    if (out) CHECK(out->as_bool() == false);
+
+    clk.t = 3000;
+    eng.tick();
+
+    out = eng.state().get_at_path({20});
     REQUIRE(out != nullptr);
     CHECK(out->b == true);
 }

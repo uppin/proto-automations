@@ -76,10 +76,10 @@ Port the HeldValue derived-state primitive from Meshstream into proto-automation
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [x] USER REVIEW — acceptance tests
 - [x] TDD Red — write failing unit/integration tests
 - [x] TDD Green — implement with quality code
-- [ ] Update CLAUDE.md architecture section
+- [x] Update CLAUDE.md architecture section
 - [ ] Update README.md
 
 ## Red Phase — Test Results
