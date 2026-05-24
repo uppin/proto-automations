@@ -1,5 +1,8 @@
 #include "proto_automations/engine.hpp"
+#include "proto_automations/debug.hpp"
 #include "proto_automations/held_value.hpp"
+
+#include <type_traits>
 
 namespace proto_automations {
 
@@ -94,6 +97,50 @@ bool Engine::resume(const std::string& name) {
 }
 
 void Engine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::size_t len) {
+    PA_DEBUG_PRINT("enqueue MessageTask msg_id=%u len=%zu", msg_id, len);
+    queue_->enqueue(MessageTask{msg_id, {payload, payload + len}});
+    drain();
+}
+
+void Engine::tick() {
+    queue_->enqueue(TickTask{});
+    drain();
+}
+
+void Engine::set_value(const std::vector<std::uint32_t>& path, Value val) {
+    queue_->enqueue(SetValueTask{path, std::move(val)});
+    drain();
+}
+
+void Engine::set_values(std::vector<std::pair<std::vector<std::uint32_t>, Value>> assignments) {
+    queue_->enqueue(SetValuesTask{std::move(assignments)});
+    drain();
+}
+
+void Engine::drain() {
+    if (draining_)
+        return;
+    draining_ = true;
+    PA_DEBUG_PRINT("drain: start");
+    while (!queue_->empty()) {
+        Task task = queue_->dequeue();
+        std::visit([this](auto&& t) {
+            using T = std::decay_t<decltype(t)>;
+            if constexpr (std::is_same_v<T, MessageTask>)
+                process_message(t);
+            else if constexpr (std::is_same_v<T, SetValueTask>)
+                process_set_value(t);
+            else if constexpr (std::is_same_v<T, SetValuesTask>)
+                process_set_values(t);
+            else if constexpr (std::is_same_v<T, TickTask>)
+                process_tick();
+        }, task);
+    }
+    PA_DEBUG_PRINT("drain: complete");
+    draining_ = false;
+}
+
+void Engine::process_message(MessageTask& task) {
     sync_metrics();
     ++global_metrics_.messages_received;
 
@@ -109,7 +156,8 @@ void Engine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::
     for (auto& [name, slot] : slots_) {
         if (slot.paused)
             continue;
-        if (slot.decoder.decode_root(slot.spec->table, msg_id, payload, len, decoded, err)) {
+        if (slot.decoder.decode_root(slot.spec->table, task.msg_id, task.payload.data(),
+                                      task.payload.size(), decoded, err)) {
             decoded_ok = true;
             ++global_metrics_.messages_decoded;
             auto_metrics_[name].messages_decoded++;
@@ -126,7 +174,29 @@ void Engine::on_message(std::uint32_t msg_id, const std::uint8_t* payload, std::
     sync_metrics();
 }
 
-void Engine::tick() {
+void Engine::process_set_value(SetValueTask& task) {
+    sync_metrics();
+    if (is_derived_output(task.path))
+        return;
+    state_.set_at_path(task.path, std::move(task.val));
+    ++global_metrics_.state_changes;
+    run_triggers();
+    sync_metrics();
+}
+
+void Engine::process_set_values(SetValuesTask& task) {
+    sync_metrics();
+    for (auto& [path, val] : task.assignments) {
+        if (!is_derived_output(path)) {
+            state_.set_at_path(path, std::move(val));
+            ++global_metrics_.state_changes;
+        }
+    }
+    run_triggers();
+    sync_metrics();
+}
+
+void Engine::process_tick() {
     sync_metrics();
     ++global_metrics_.ticks;
     const std::uint64_t t = now_ms();
@@ -135,28 +205,6 @@ void Engine::tick() {
             continue;
         for (auto& dv : slot.derived_values)
             dv->tick(t);
-    }
-    run_triggers();
-    sync_metrics();
-}
-
-void Engine::set_value(const std::vector<std::uint32_t>& path, Value val) {
-    sync_metrics();
-    if (is_derived_output(path))
-        return;
-    state_.set_at_path(path, std::move(val));
-    ++global_metrics_.state_changes;
-    run_triggers();
-    sync_metrics();
-}
-
-void Engine::set_values(std::vector<std::pair<std::vector<std::uint32_t>, Value>> assignments) {
-    sync_metrics();
-    for (auto& [path, val] : assignments) {
-        if (!is_derived_output(path)) {
-            state_.set_at_path(path, std::move(val));
-            ++global_metrics_.state_changes;
-        }
     }
     run_triggers();
     sync_metrics();

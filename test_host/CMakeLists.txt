@@ -52,6 +52,7 @@ add_executable(unit_tests
   tests/test_state_tree_watch.cpp
   tests/test_held_value.cpp
   tests/test_metrics.cpp
+  tests/test_task_queue.cpp
 )
 target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
 

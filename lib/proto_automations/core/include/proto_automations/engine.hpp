@@ -8,6 +8,7 @@
 #include "proto_automations/metrics.hpp"
 #include "proto_automations/ports.hpp"
 #include "proto_automations/state_tree.hpp"
+#include "proto_automations/task_queue.hpp"
 #include "proto_automations/trigger_dispatcher.hpp"
 
 #include <cstddef>
@@ -32,6 +33,7 @@ public:
     void set_clock(IClock* clock) { clock_ = clock; }
     void set_handlers(IHandlerRegistry* h) { handlers_ = h; }
     void set_emit_sink(IEmitSink* e) { emit_ = e; }
+    void set_task_queue(ITaskQueue* q) { queue_ = q ? q : &default_queue_; }
 
     LoadResult load_spec(const std::string& name, const std::uint8_t* data, std::size_t len,
                          std::string& err);
@@ -83,8 +85,18 @@ private:
     void teardown_derived_values(Slot& slot);
     bool is_derived_output(const std::vector<std::uint32_t>& path) const;
 
+    void drain();
+    void process_message(MessageTask& task);
+    void process_set_value(SetValueTask& task);
+    void process_set_values(SetValuesTask& task);
+    void process_tick();
+
     std::map<std::string, Slot> slots_;
     StateTree state_;
+
+    InMemoryTaskQueue default_queue_;
+    ITaskQueue* queue_ = &default_queue_;
+    bool draining_ = false;
 
     IClock* clock_ = nullptr;
     IHandlerRegistry* handlers_ = nullptr;

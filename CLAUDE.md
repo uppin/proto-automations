@@ -85,7 +85,8 @@ Hexagonal (ports & adapters) pattern:
 3. **StateTree** — typed `Value` tree of decoded message state; supports `merge_message` for per-field merge without replacing the root; path-specific `watch`/`unwatch` for change notifications
 4. **ExprEvaluator** — flat expression DAG (comparisons, logic, arithmetic, edges, ForDuration, window aggregates)
 5. **Triggers** — evaluate conditions and dispatch actions
-6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink` interfaces for testability
+6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink`, `ITaskQueue` interfaces for testability
+7. **Task Queue** — `ITaskQueue` port decouples entry points from processing; `InMemoryTaskQueue` is the default FIFO implementation; entry points enqueue then auto-drain
 
 ### Engine
 
@@ -101,6 +102,8 @@ Hexagonal (ports & adapters) pattern:
 - **HeldValue** — `HeldValueRunner : DerivedValue` is a time-gated bool latch. A source path held truthy for `hold_ms` asserts the output; release deasserts immediately. Declared in `AutomationSpec.held_values` (field 6). Idempotent output writes (no state tree churn when value unchanged). Max 8 path depth per binding.
 
 - **Metrics** — `Engine` tracks 12 operational counters (messages received/decoded, state changes, triggers fired/evaluated, actions executed by type, ticks, watch notifications, spec loads). `metrics()` returns global counters; `automation_metrics(name)` returns per-automation counters. Metrics are synced to the state tree at reserved paths under tag `0xFFFE`, so automations can reference them via `FIELD_REF` expressions. `reset_metrics()` zeros all counters and state tree values.
+- **Task queue** — entry points (`on_message`, `tick`, `set_value`, `set_values`) enqueue `Task` variants into an `ITaskQueue` port, then auto-drain. Default `InMemoryTaskQueue` (FIFO, in-memory). `set_task_queue(ITaskQueue*)` injects a custom implementation. Drain has a re-entrancy guard: watch callbacks that call `set_value()` enqueue rather than recurse; the task is processed after the current task completes.
+- **Debug output** — define `PA_DEBUG` for `printf`-based debug output, or define `PA_DEBUG_PRINT(fmt, ...)` to route to a custom sink.
 
 The `ProtoAutomations` Arduino facade uses `Engine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
 
