@@ -9,21 +9,29 @@
 namespace proto_automations {
 
 LoadedSpec::~LoadedSpec() {
-    pb_release(proto_automations_AutomationSpec_fields, &spec);
+    if (spec_owns_pb_heap_)
+        pb_release(proto_automations_AutomationSpec_fields, &spec);
 }
 
 LoadedSpec::LoadedSpec(LoadedSpec&& o) noexcept
-    : spec(o.spec), table(std::move(o.table)), named_roots(std::move(o.named_roots)) {
+    : spec(o.spec),
+      table(std::move(o.table)),
+      named_roots(std::move(o.named_roots)),
+      spec_owns_pb_heap_(o.spec_owns_pb_heap_) {
     memset(&o.spec, 0, sizeof(o.spec));
+    o.spec_owns_pb_heap_ = false;
 }
 
 LoadedSpec& LoadedSpec::operator=(LoadedSpec&& o) noexcept {
     if (this != &o) {
-        pb_release(proto_automations_AutomationSpec_fields, &spec);
+        if (spec_owns_pb_heap_)
+            pb_release(proto_automations_AutomationSpec_fields, &spec);
         spec = o.spec;
         table = std::move(o.table);
         named_roots = std::move(o.named_roots);
+        spec_owns_pb_heap_ = o.spec_owns_pb_heap_;
         memset(&o.spec, 0, sizeof(o.spec));
+        o.spec_owns_pb_heap_ = false;
     }
     return *this;
 }
@@ -84,16 +92,30 @@ void LoadedSpec::rebuild_decoder_table() {
 }
 
 bool LoadedSpec::decode_from(const std::uint8_t* data, std::size_t len, std::string& err) {
-    pb_release(proto_automations_AutomationSpec_fields, &spec);
+    if (spec_owns_pb_heap_)
+        pb_release(proto_automations_AutomationSpec_fields, &spec);
     memset(&spec, 0, sizeof(spec));
+    spec_owns_pb_heap_ = false;
     pb_istream_t stream = pb_istream_from_buffer(data, len);
     if (!pb_decode(&stream, proto_automations_AutomationSpec_fields, &spec)) {
         err = stream.errmsg ? stream.errmsg : "pb_decode failed";
         return false;
     }
+    spec_owns_pb_heap_ = true;
     rebuild_named_map();
     rebuild_decoder_table();
     return true;
+}
+
+bool LoadedSpec::adopt_static_tree(const proto_automations_AutomationSpec& src,
+                                   std::string& err) {
+    if (spec_owns_pb_heap_)
+        pb_release(proto_automations_AutomationSpec_fields, &spec);
+    spec = src;
+    spec_owns_pb_heap_ = false;
+    rebuild_named_map();
+    rebuild_decoder_table();
+    return validate(err);
 }
 
 static bool valid_expr_ref(pb_size_t count, std::uint32_t idx) {

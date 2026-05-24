@@ -35,6 +35,9 @@ public:
 
     LoadResult load_spec(const std::string& name, const std::uint8_t* data, std::size_t len,
                          std::string& err);
+    LoadResult load_spec_from_tree(const std::string& name,
+                                   const proto_automations_AutomationSpec& tree,
+                                   std::string& err);
     bool unload(const std::string& name);
     bool pause(const std::string& name);
     bool resume(const std::string& name);

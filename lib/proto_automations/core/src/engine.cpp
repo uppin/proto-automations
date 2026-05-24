@@ -43,6 +43,29 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
     return LoadResult::kOk;
 }
 
+Engine::LoadResult Engine::load_spec_from_tree(const std::string& name,
+                                               const proto_automations_AutomationSpec& tree,
+                                               std::string& err) {
+    auto candidate = std::make_unique<LoadedSpec>();
+    if (!candidate->adopt_static_tree(tree, err))
+        return LoadResult::kValidateFailed;
+
+    auto it = slots_.find(name);
+    if (it != slots_.end()) {
+        it->second.spec = std::move(candidate);
+        it->second.expr.reset(it->second.spec->spec.expr_nodes_count);
+        it->second.triggers.reset(it->second.spec->spec.triggers_count);
+        it->second.paused = false;
+    } else {
+        Slot slot;
+        slot.spec = std::move(candidate);
+        slot.expr.reset(slot.spec->spec.expr_nodes_count);
+        slot.triggers.reset(slot.spec->spec.triggers_count);
+        slots_.emplace(name, std::move(slot));
+    }
+    return LoadResult::kOk;
+}
+
 bool Engine::unload(const std::string& name) {
     auto it = slots_.find(name);
     if (it == slots_.end())
