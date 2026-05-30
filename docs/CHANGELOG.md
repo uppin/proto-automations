@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-05-30 — YAML Automation Spec Compiler & Decompiler (core library)
+
+C++17 compiler/decompiler for human-readable YAML automation specs. Derives message IDs and field tag numbers directly from `.proto` files via `google.protobuf.FileDescriptorSet` — no hand-written binding tables.
+
+- **`DescriptorBundle`** — parses `FileDescriptorSet` bytes via raw nanopb stream API; reads `(proto_automations.msg_id)` at MessageOptions field 52000
+- **`SpecSource`** — canonical in-memory model; `std::variant`-based `ExprSource` with `unique_ptr` for recursive nodes
+- **`parse_yaml` / `emit_yaml`** — rapidyaml-backed YAML I/O; all ExprKinds, action types, named exprs, held_values, `strict: false`
+- **`compile`** — `SpecSource + DescriptorBundle → AutomationSpec bytes`; zero string identifiers in output
+- **`decompile`** — `AutomationSpec bytes + DescriptorBundle → SpecSource`; auto-detects `strict: false`
+- **`proto/proto_automations_options.proto`** — `extend google.protobuf.MessageOptions { optional int32 msg_id = 52000; }`
+- **Semantic round-trip**: `compile(decompile(compile(yaml))) == compile(yaml)` byte-for-byte (17 scenarios)
+- rapidyaml v0.13.0 vendored (MIT) under `lib/proto_automations/third_party/rapidyaml/`
+- 80 new tests across 6 files; 197/197 total passing
+- CLI tools (`tools/`) and WASM shims (`wasm/`) deferred to a follow-up PR
+
+**Files added**: `lib/proto_automations/compiler/`, `lib/proto_automations/third_party/rapidyaml/`, `proto/proto_automations_options.proto`, `test_host/fixtures/`, 6 new test files
+**Files modified**: `test_host/CMakeLists.txt`
+
+## 2026-05-24 — Engine Metrics: Built-in Observability Counters
+
+12 operational counters published into the state tree at reserved paths (`0xFFFE`). Automations can reference metrics in trigger conditions via `FIELD_REF`; external code can watch metric paths.
+
+- Global metrics (aggregated) and per-automation metrics (isolated per slot)
+- State tree paths: `{0xFFFE, 1, field_id}` global; `{0xFFFE, 2, name_tag, field_id}` per-auto
+- FNV-1a 32-bit hash of automation name as `name_tag`; queryable via `Engine::automation_metrics_tag`
+- Counters accumulate in-memory; synced to state tree at start+end of each engine entry point
+- Metric writes excluded from `state_changes` counter (no circular counting)
+- `reset_metrics()` / `reset_metrics(name)` zeros counters and syncs state tree
+- Per-auto metrics removed on `unload`; reset on hot reload
+- 35 new tests (8 acceptance + 17 unit + 10 edge cases)
+
+**Files added**: `metrics.hpp`, `test_metrics.cpp`
+**Files modified**: `engine.hpp`, `engine.cpp`, `trigger_dispatcher.hpp/cpp`, `ProtoAutomations.h/cpp`
+
 ## 2026-05-24 — Task Queue: Decoupled Engine Execution
 
 Engine entry points (`on_message`, `tick`, `set_value`, `set_values`) enqueue `Task` variants into an `ITaskQueue` port and auto-drain.

@@ -53,6 +53,48 @@ message HeldValueBinding {
 
 Bindings are declared in `AutomationSpec.held_values` (field 6). On each `Engine::tick()`, derived values advance before triggers, so trigger conditions can react to derived state in the same cycle. Source path changes also sync immediately via `StateTree::watch`.
 
+## Metrics
+
+The engine tracks 12 operational counters and publishes them into the state tree at reserved paths (root tag `0xFFFE`). Automations can reference metrics in trigger conditions via `FIELD_REF`, and external code can watch metric paths or read them directly.
+
+| Counter | Description |
+|---|---|
+| `messages_received` | `on_message` calls (regardless of decode outcome) |
+| `messages_decoded` | Successfully decoded messages |
+| `state_changes` | State tree mutations (`set_value`, `merge_message`, `SET_STATE`) |
+| `triggers_fired` | Triggers that passed condition + fire mode + throttle |
+| `trigger_evaluations` | Trigger condition evaluations (regardless of result) |
+| `actions_executed` | Total actions dispatched from fired triggers |
+| `call_handler_count` | `CALL_HANDLER` actions executed |
+| `emit_message_count` | `EMIT_MESSAGE` actions executed |
+| `set_state_count` | `SET_STATE` actions executed |
+| `ticks` | `tick()` calls |
+| `watch_notifications` | Watch callbacks invoked |
+| `spec_loads` | Successful `load_spec` calls |
+
+All counters are `uint64_t`, monotonically increasing until reset. Both global (aggregated across all automations) and per-automation counters are available.
+
+### State tree paths
+
+```
+{0xFFFE, 1, <field_id>}             — global counter (field_id 1..12 in table order above)
+{0xFFFE, 2, <name_tag>, <field_id>} — per-automation counter
+```
+
+`<name_tag>` is the FNV-1a 32-bit hash of the automation name; queryable via `Engine::automation_metrics_tag(name)`.
+
+### API
+
+```cpp
+const Metrics& engine.metrics();                          // global snapshot
+const Metrics* engine.automation_metrics(name);           // per-automation (nullptr if unknown)
+void engine.reset_metrics();                              // zero all counters + sync to state tree
+void engine.reset_metrics(name);                          // zero one automation's counters
+static uint32_t Engine::automation_metrics_tag(name);     // FNV-1a hash for path construction
+```
+
+Metrics accumulate in internal `Metrics` structs (zero state tree overhead per operation). The engine syncs changed counters to the state tree at the start and end of each `on_message`, `tick`, `set_value`, and `set_values` call. Metric path writes never increment `state_changes`.
+
 ## Hot reload
 
 [`Engine::load_spec`](lib/proto_automations/core/include/proto_automations/engine.hpp) decodes a new `AutomationSpec`, validates indices, then atomically replaces the active spec. On decode/validate failure the previous spec remains. **State is reset** on successful reload (no carry-over), matching a simple “replace automation” contract. Derived value runners are destroyed and recreated from the new spec.
@@ -63,7 +105,8 @@ Bindings are declared in `AutomationSpec.held_values` (field 6). On each `Engine
 |------|------|
 | [`proto/automation_spec.proto`](proto/automation_spec.proto) | Wire schema for descriptors + expr pool + triggers |
 | [`proto/automation_spec.options`](proto/automation_spec.options) | Nanopb options — `FT_POINTER` for repeated/string/bytes fields |
-| [`lib/proto_automations/core/`](lib/proto_automations/core/) | Portable core (decoder, encoder, evaluator, engine) |
+| [`lib/proto_automations/core/`](lib/proto_automations/core/) | Portable core (decoder, encoder, evaluator, engine, metrics) |
+| [`lib/proto_automations/core/include/proto_automations/metrics.hpp`](lib/proto_automations/core/include/proto_automations/metrics.hpp) | `Metrics` struct (12 counters) + `metrics_tags` constants |
 | [`lib/proto_automations/generated/`](lib/proto_automations/generated/) | Nanopb output for `AutomationSpec` only |
 | [`lib/proto_automations/third_party/nanopb/`](lib/proto_automations/third_party/nanopb/) | Vendored nanopb runtime for CMake tests |
 | [`lib/proto_automations/src/ProtoAutomations.*`](lib/proto_automations/src/) | Arduino adapter (`millis`, handler/`emit` `std::function`) |
