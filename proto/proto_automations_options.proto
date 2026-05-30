@@ -1,0 +1,11 @@
+syntax = "proto2";
+package proto_automations;
+import "google/protobuf/descriptor.proto";
+
+// Declares the integer ID used at runtime for a proto message in an AutomationSpec.
+// Required on any message referenced as root:, messages[].id, or emit.message in a
+// YAML automation spec. The value must be unique within a loaded spec and must not
+// be 0xFFFE (reserved for engine metrics).
+extend google.protobuf.MessageOptions {
+  optional int32 msg_id = 52000;
+}

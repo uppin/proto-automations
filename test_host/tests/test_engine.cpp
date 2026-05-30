@@ -535,7 +535,12 @@ TEST_CASE("load_spec_from_tree adopts static spec without pb_decode") {
 
         tree.triggers = triggers;
         tree.triggers_count = 1;
-        triggers[0].condition_root = 1;
+        // condition_root=0 is the FIELD_REF node; FIRE_MODE_EDGE in the dispatcher
+        // fires when the condition itself transitions false→true, which happens on the
+        // first on_message.  Using condition_root=1 (the EDGE_RISING node) would
+        // require two evaluations because ExprEvaluator skips detection on first call
+        // (no previous state), so the handler would never fire.
+        triggers[0].condition_root = 0;
         triggers[0].fire_mode = proto_automations_FireMode_FIRE_MODE_EDGE;
         triggers[0].actions = actions;
         triggers[0].actions_count = 1;
