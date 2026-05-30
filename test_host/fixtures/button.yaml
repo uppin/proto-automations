@@ -1,0 +1,12 @@
+messages:
+  - id: ButtonMsg
+    name: button_msg
+    fields:
+      - { tag: pressed, name: pressed }
+root: ButtonMsg
+
+triggers:
+  - when: { rising: pressed }
+    fire: edge
+    do:
+      - call: on_button_press

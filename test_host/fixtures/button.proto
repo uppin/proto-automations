@@ -1,0 +1,8 @@
+syntax = "proto3";
+package fixtures;
+import "proto_automations_options.proto";
+
+message ButtonMsg {
+  option (proto_automations.msg_id) = 1;
+  bool pressed = 1;
+}

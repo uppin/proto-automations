@@ -1,0 +1,29 @@
+name: temp_relay
+description: Turn cooling relay on/off based on temperature thresholds
+
+messages:
+  - id: DeviceState
+    fields:
+      - { tag: temperature, kind: double }
+      - { tag: humidity,    kind: double }
+      - { tag: gpio,        kind: uint64 }
+root: DeviceState
+
+named:
+  too_hot:  { gt: [temperature, { double: 35.0 }] }
+  too_cold: { lt: [temperature, { double: 30.0 }] }
+
+triggers:
+  - when: { ref: too_hot }
+    fire: edge
+    min_interval_ms: 60000
+    do:
+      - call: gpio_set
+        args: [{ uint: 1 }]
+
+  - when: { ref: too_cold }
+    fire: edge
+    min_interval_ms: 60000
+    do:
+      - call: gpio_clear
+        args: [{ uint: 1 }]

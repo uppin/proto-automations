@@ -39,6 +39,26 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(Catch2)
 
+# ── rapidyaml (amalgamated single-header/source) ──────────────────────────────
+add_library(rapidyaml STATIC
+  ../lib/proto_automations/third_party/rapidyaml/ryml_all.cpp
+)
+target_include_directories(rapidyaml PUBLIC ../lib/proto_automations/third_party/rapidyaml)
+# Suppress rapidyaml warnings — vendored code
+target_compile_options(rapidyaml PRIVATE -w)
+
+# ── Compiler library ──────────────────────────────────────────────────────────
+add_library(proto_automations_compiler STATIC
+  ../lib/proto_automations/compiler/src/descriptor_bundle.cpp
+  ../lib/proto_automations/compiler/src/yaml_io.cpp
+  ../lib/proto_automations/compiler/src/compile.cpp
+  ../lib/proto_automations/compiler/src/decompile.cpp
+)
+target_include_directories(proto_automations_compiler PUBLIC
+  ../lib/proto_automations/compiler/include
+)
+target_link_libraries(proto_automations_compiler PUBLIC proto_automations_core rapidyaml)
+
 add_executable(unit_tests
   tests/test_value.cpp
   tests/test_decoder.cpp
@@ -53,8 +73,16 @@ add_executable(unit_tests
   tests/test_held_value.cpp
   tests/test_metrics.cpp
   tests/test_task_queue.cpp
+  # Compiler / YAML spec tests
+  tests/test_descriptor_bundle.cpp
+  tests/test_yaml_compiler.cpp
+  tests/test_yaml_decompiler.cpp
+  tests/test_yaml_compiler_acceptance.cpp
+  tests/test_yaml_roundtrip.cpp
+  tests/test_field_tags_in_paths.cpp
 )
-target_link_libraries(unit_tests PRIVATE proto_automations_core Catch2::Catch2WithMain)
+target_include_directories(unit_tests PRIVATE fixtures)
+target_link_libraries(unit_tests PRIVATE proto_automations_core proto_automations_compiler Catch2::Catch2WithMain)
 
 include(CTest)
 add_test(NAME unit_tests COMMAND unit_tests)

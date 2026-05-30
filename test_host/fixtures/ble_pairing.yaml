@@ -1,0 +1,16 @@
+messages:
+  - id: DisplayMsg
+    fields:
+      - { tag: button_pressed_field, kind: bool }
+root: DisplayMsg
+strict: false
+
+triggers:
+  - when:
+      held: display_root.button_pressed
+      for_ms: 1000
+    fire: edge
+    do:
+      - set:
+          path: device_root.pairing_mode
+          value: { not: device_root.pairing_mode }

@@ -1,0 +1,24 @@
+syntax = "proto3";
+package fixtures;
+import "proto_automations_options.proto";
+
+// strict: false spec — button_pressed_field is declared here but
+// the paths used in the YAML (display_root.button_pressed, device_root.pairing_mode)
+// live in external state set via Engine::set_value, not in the decoded message.
+message DisplayMsg {
+  option (proto_automations.msg_id) = 1;
+  bool button_pressed_field = 1;
+}
+
+// External state schema for BLE pairing scenarios.
+// Field numbers match the tag integers used in acceptance test YAML paths:
+//   display_root.button_pressed → [17, 30]
+//   device_root.pairing_mode   → [16, 50]
+message BleDisplayState {
+  bool display_root = 17;
+  bool button_pressed = 30;
+}
+message BleDeviceState {
+  bool device_root = 16;
+  bool pairing_mode = 50;
+}
