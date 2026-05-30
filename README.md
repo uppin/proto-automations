@@ -107,7 +107,10 @@ Metrics accumulate in internal `Metrics` structs (zero state tree overhead per o
 | [`proto/automation_spec.options`](proto/automation_spec.options) | Nanopb options — `FT_POINTER` for repeated/string/bytes fields |
 | [`lib/proto_automations/core/`](lib/proto_automations/core/) | Portable core (decoder, encoder, evaluator, engine, metrics) |
 | [`lib/proto_automations/core/include/proto_automations/metrics.hpp`](lib/proto_automations/core/include/proto_automations/metrics.hpp) | `Metrics` struct (12 counters) + `metrics_tags` constants |
+| [`lib/proto_automations/compiler/`](lib/proto_automations/compiler/) | YAML compiler/decompiler (host + WASM; not for embedded) |
 | [`lib/proto_automations/generated/`](lib/proto_automations/generated/) | Nanopb output for `AutomationSpec` only |
+| [`lib/proto_automations/third_party/rapidyaml/`](lib/proto_automations/third_party/rapidyaml/) | Vendored rapidyaml v0.13.0 (MIT) — used by compiler only |
+| [`proto/proto_automations_options.proto`](proto/proto_automations_options.proto) | `(proto_automations.msg_id)` MessageOptions extension |
 | [`lib/proto_automations/third_party/nanopb/`](lib/proto_automations/third_party/nanopb/) | Vendored nanopb runtime for CMake tests |
 | [`lib/proto_automations/src/ProtoAutomations.*`](lib/proto_automations/src/) | Arduino adapter (`millis`, handler/`emit` `std::function`) |
 | [`test_host/`](test_host/) | CMake + Catch2 host tests |
@@ -124,6 +127,58 @@ ctest --test-dir build --output-on-failure
 ```
 
 Uses **Catch2** (via FetchContent) and defines **`PB_FIELD_32BIT`** and **`PB_ENABLE_MALLOC`** (nanopb dynamic allocation for `FT_POINTER` fields).
+
+## YAML Compiler
+
+`lib/proto_automations/compiler/` compiles human-readable YAML automation specs into `AutomationSpec` bytes and decompiles them back. It derives message IDs and field tag numbers directly from `.proto` files via `google.protobuf.FileDescriptorSet` — no hand-written binding tables.
+
+> **Embedded note**: `lib/proto_automations/compiler/` must not be included in Arduino/embedded builds — it depends on YAML parsing and FileDescriptorSet decoding. Only `lib/proto_automations/core/` and `lib/proto_automations/src/` are for embedded targets.
+
+### `msg_id` annotation
+
+Messages referenced from YAML (as `root:`, `messages[i].id:`, or `emit.message:`) must declare their integer ID:
+
+```proto
+syntax = "proto3";
+import "proto_automations_options.proto";
+
+message SensorState {
+  option (proto_automations.msg_id) = 42;
+  double temperature = 1;
+  bool   active      = 2;
+}
+```
+
+`proto_automations_options.proto` (shipped with this library) defines the extension at field 52000.
+
+### C++ API
+
+```cpp
+#include <proto_automations/compiler/descriptor_bundle.hpp>
+#include <proto_automations/compiler/yaml_io.hpp>
+#include <proto_automations/compiler/compile.hpp>
+#include <proto_automations/compiler/decompile.hpp>
+
+using namespace proto_automations::compiler;
+
+auto bundle = DescriptorBundle::from_bytes(descset_bytes, descset_len);
+
+// Compile YAML → AutomationSpec bytes
+auto result = compile(parse_yaml(yaml_text), bundle);
+// result.bytes → ready for Engine::load_spec
+// result.error → non-empty if compilation failed
+
+// Decompile AutomationSpec bytes → YAML
+auto dr = decompile(spec_bytes, spec_len, bundle);
+// dr.yaml  → human-readable YAML text
+// dr.error → non-empty if decompilation failed
+```
+
+`descset_bytes` is the output of `protoc --descriptor_set_out=foo.descset --include_imports foo.proto`.
+
+### Round-trip guarantee
+
+`compile(yaml) == compile(decompile(compile(yaml)))` — compiled bytes are byte-identical after one decompile + recompile. Source formatting and comments are not preserved.
 
 ## Regenerating nanopb stubs
 
