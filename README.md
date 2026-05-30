@@ -107,7 +107,7 @@ Metrics accumulate in internal `Metrics` structs (zero state tree overhead per o
 | [`proto/automation_spec.options`](proto/automation_spec.options) | Nanopb options — `FT_POINTER` for repeated/string/bytes fields |
 | [`lib/proto_automations/core/`](lib/proto_automations/core/) | Portable core (decoder, encoder, evaluator, engine, metrics) |
 | [`lib/proto_automations/core/include/proto_automations/metrics.hpp`](lib/proto_automations/core/include/proto_automations/metrics.hpp) | `Metrics` struct (12 counters) + `metrics_tags` constants |
-| [`lib/proto_automations/compiler/`](lib/proto_automations/compiler/) | YAML compiler/decompiler (host + WASM; not for embedded) |
+| [`lib/proto_automations/compiler/`](lib/proto_automations/compiler/) | YAML compiler/decompiler (host; WASM shims deferred; not for embedded) |
 | [`lib/proto_automations/generated/`](lib/proto_automations/generated/) | Nanopb output for `AutomationSpec` only |
 | [`lib/proto_automations/third_party/rapidyaml/`](lib/proto_automations/third_party/rapidyaml/) | Vendored rapidyaml v0.13.0 (MIT) — used by compiler only |
 | [`proto/proto_automations_options.proto`](proto/proto_automations_options.proto) | `(proto_automations.msg_id)` MessageOptions extension |
