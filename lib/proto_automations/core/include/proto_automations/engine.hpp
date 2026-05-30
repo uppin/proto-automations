@@ -57,6 +57,10 @@ public:
 
     bool has_automation(const std::string& name) const;
     std::vector<std::string> automation_names() const;
+    /** Copy slot names into rows of names_out without allocating (for embedded RPC paths). */
+    std::size_t copy_automation_names(char* names_out, std::size_t name_stride,
+                                      std::size_t name_max_len,
+                                      std::size_t max_names) const;
     bool is_paused(const std::string& name) const;
     const LoadedSpec* active_spec(const std::string& name) const;
 

@@ -2,6 +2,7 @@
 #include "proto_automations/debug.hpp"
 #include "proto_automations/held_value.hpp"
 
+#include <cstring>
 #include <type_traits>
 
 namespace proto_automations {
@@ -231,6 +232,28 @@ std::vector<std::string> Engine::automation_names() const {
     for (const auto& [name, slot] : slots_)
         names.push_back(name);
     return names;
+}
+
+std::size_t Engine::copy_automation_names(char* names_out, std::size_t name_stride,
+                                          std::size_t name_max_len,
+                                          std::size_t max_names) const {
+    if (names_out == nullptr || name_stride == 0 || name_max_len == 0 || max_names == 0) {
+        return 0;
+    }
+    std::size_t n = 0;
+    for (const auto& [name, slot] : slots_) {
+        (void)slot;
+        if (n >= max_names) {
+            break;
+        }
+        char* row = names_out + n * name_stride;
+        const std::size_t copy_len =
+            name.length() < name_max_len - 1 ? name.length() : name_max_len - 1;
+        std::memcpy(row, name.c_str(), copy_len);
+        row[copy_len] = '\0';
+        ++n;
+    }
+    return n;
 }
 
 bool Engine::is_paused(const std::string& name) const {
