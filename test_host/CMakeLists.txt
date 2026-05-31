@@ -44,6 +44,7 @@ add_library(rapidyaml STATIC
   ../lib/proto_automations/third_party/rapidyaml/ryml_all.cpp
 )
 target_include_directories(rapidyaml PUBLIC ../lib/proto_automations/third_party/rapidyaml)
+target_compile_definitions(rapidyaml PUBLIC RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS)
 # Suppress rapidyaml warnings — vendored code
 target_compile_options(rapidyaml PRIVATE -w)
 
@@ -58,6 +59,35 @@ target_include_directories(proto_automations_compiler PUBLIC
   ../lib/proto_automations/compiler/include
 )
 target_link_libraries(proto_automations_compiler PUBLIC proto_automations_core rapidyaml)
+
+# ── Slim compiler stack for WASM / C ABI (no Engine) ─────────────────────────
+add_library(pa_compiler_spec STATIC
+  ../lib/proto_automations/generated/automation_spec.pb.c
+)
+target_include_directories(pa_compiler_spec PUBLIC
+  ../lib/proto_automations/generated
+)
+target_link_libraries(pa_compiler_spec PUBLIC nanopb)
+target_compile_definitions(pa_compiler_spec PUBLIC PB_FIELD_32BIT PB_ENABLE_MALLOC)
+
+add_library(pa_compiler_core STATIC
+  ../lib/proto_automations/compiler/src/descriptor_bundle.cpp
+  ../lib/proto_automations/compiler/src/yaml_io.cpp
+  ../lib/proto_automations/compiler/src/compile.cpp
+  ../lib/proto_automations/compiler/src/decompile.cpp
+)
+target_include_directories(pa_compiler_core PUBLIC
+  ../lib/proto_automations/compiler/include
+)
+target_link_libraries(pa_compiler_core PUBLIC pa_compiler_spec rapidyaml)
+
+add_library(pa_compiler_abi STATIC
+  ../wasm/src/pa_wasm.cpp
+)
+target_include_directories(pa_compiler_abi PUBLIC
+  ../wasm/include
+)
+target_link_libraries(pa_compiler_abi PUBLIC pa_compiler_core)
 
 add_executable(unit_tests
   tests/test_value.cpp
@@ -80,9 +110,14 @@ add_executable(unit_tests
   tests/test_yaml_compiler_acceptance.cpp
   tests/test_yaml_roundtrip.cpp
   tests/test_field_tags_in_paths.cpp
+  tests/test_pa_compiler_abi_acceptance.cpp
+  tests/test_pa_compiler_abi.cpp
 )
 target_include_directories(unit_tests PRIVATE fixtures)
-target_link_libraries(unit_tests PRIVATE proto_automations_core proto_automations_compiler Catch2::Catch2WithMain)
+target_compile_definitions(unit_tests PRIVATE
+  PA_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+target_link_libraries(unit_tests PRIVATE
+  proto_automations_core proto_automations_compiler pa_compiler_abi Catch2::Catch2WithMain)
 
 include(CTest)
 add_test(NAME unit_tests COMMAND unit_tests)

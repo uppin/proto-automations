@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-05-31 — WASM + npm distribution for YAML spec compiler
+
+Browser/Node distribution of the YAML automation spec compiler via Emscripten and a thin C ABI.
+
+- **`pa_compiler.h` / `pa_wasm.cpp`** — `pa_compile`, `pa_decompile`, `pa_free_output` over the C++ compiler library (shared by host ABI tests and WASM)
+- **Emscripten build** — `wasm/dist/pa_compiler.wasm` + `pa_compiler.js` (`createPaCompilerModule`)
+- **`@proto-automations/compiler`** — `createCompiler()`, sync `compile` / `decompile`, `CompilerError`
+- **CI** — `.github/workflows/wasm-compiler.yml` (Catch2 ABI + Vitest)
+- **rapidyaml** — `RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` so parse failures throw instead of abort
+- 9 new Catch2 ABI tests; 6 Vitest tests
+
+**Files added**: `wasm/`, `test_host/tests/test_pa_compiler_abi*.cpp`, `.github/workflows/wasm-compiler.yml`
+**Files modified**: `test_host/CMakeLists.txt`
+
 ## 2026-05-30 — YAML Automation Spec Compiler & Decompiler (core library)
 
 C++17 compiler/decompiler for human-readable YAML automation specs. Derives message IDs and field tag numbers directly from `.proto` files via `google.protobuf.FileDescriptorSet` — no hand-written binding tables.
@@ -13,7 +27,7 @@ C++17 compiler/decompiler for human-readable YAML automation specs. Derives mess
 - **Semantic round-trip**: `compile(decompile(compile(yaml))) == compile(yaml)` byte-for-byte (17 scenarios)
 - rapidyaml v0.13.0 vendored (MIT) under `lib/proto_automations/third_party/rapidyaml/`
 - 80 new tests across 6 files; 197/197 total passing
-- CLI tools (`tools/`) and WASM shims (`wasm/`) deferred to a follow-up PR
+- CLI tools (`tools/`) deferred to a follow-up PR
 
 **Files added**: `lib/proto_automations/compiler/`, `lib/proto_automations/third_party/rapidyaml/`, `proto/proto_automations_options.proto`, `test_host/fixtures/`, 6 new test files
 **Files modified**: `test_host/CMakeLists.txt`

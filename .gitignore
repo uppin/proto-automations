@@ -1,6 +1,9 @@
 /tmp/
 tmp/
 test_host/build/
+wasm/build/
+wasm/dist/
+wasm/node_modules/
 .worktrees/
 **/__pycache__/
 *.pyc

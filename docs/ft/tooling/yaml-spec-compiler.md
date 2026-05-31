@@ -8,7 +8,7 @@ Authoring an `AutomationSpec` today requires writing C++ that manipulates nanopb
 
 1. Lives outside `proto-automations` — not available to C++ consumers.
 2. Requires manually-supplied `Bindings` (name → tag number maps) — error-prone and duplicates information already in `.proto` files.
-3. Has no WASM target — cannot run in a browser-based automation editor.
+3. Had no WASM target — addressed by `wasm/` + `@proto-automations/compiler` (host CLI still pending).
 
 ## Solution
 
@@ -219,23 +219,33 @@ proto_automations_decompile --descriptor-set <path> [--in <pb>]    [--out <yaml>
 
 ## Distribution
 
-| Target | Output | Location |
-|--------|--------|----------|
-| Host CLI | `proto_automations_compile`, `proto_automations_decompile` binaries | `tools/` (built via host CMake) |
-| WASM + JS glue | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` |
-| npm package | `@proto-automations/compiler` | `wasm/` (`package.json`) |
+| Target | Status | Output | Location |
+|--------|--------|--------|----------|
+| C++ core + host tests | Shipped | `lib/proto_automations/compiler/` | CMake via `test_host/` |
+| C ABI + host ABI tests | Shipped | `pa_compile`, `pa_decompile`, `pa_free_output` | `wasm/include/pa_compiler.h`, `wasm/src/pa_wasm.cpp` |
+| WASM + JS glue | Shipped | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` (build artifact, not committed) |
+| npm package | Shipped | `@proto-automations/compiler` | `wasm/` (`package.json`) |
+| Host CLI | Planned | `proto_automations_compile`, `proto_automations_decompile` | `tools/` (not yet wired in CMake) |
 
 The WASM build uses the Emscripten toolchain. The CLI and WASM builds share
 `lib/proto_automations/compiler/` and `wasm/src/pa_wasm.cpp` with no conditional code paths.
 
+Host Catch2 ABI tests link `pa_wasm.cpp` natively (same translation unit as WASM).
+CI: `.github/workflows/wasm-compiler.yml` runs host `ctest` and Vitest against an Emscripten build.
+
 ## Build
 
-### Host CLI (standard CMake)
+### Host ABI tests (standard CMake)
 
 ```sh
-cd test_host && cmake -B build -S . && cmake --build build
-# Produces: test_host/build/proto_automations_compile
-#           test_host/build/proto_automations_decompile
+cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+# Links pa_wasm.cpp for C ABI coverage (206+ tests including [abi] tag)
+```
+
+### Host CLI (planned)
+
+```sh
+# Not yet implemented — future: test_host/build/proto_automations_compile
 ```
 
 ### WASM (Emscripten)
@@ -245,6 +255,8 @@ cd test_host && cmake -B build -S . && cmake --build build
 cd wasm && emcmake cmake -B build -S . && cmake --build build
 # Produces: wasm/dist/pa_compiler.wasm
 #           wasm/dist/pa_compiler.js
+
+cd wasm && npm ci && npm test   # Vitest (requires dist/ from emcmake build above)
 ```
 
 ## Error Model

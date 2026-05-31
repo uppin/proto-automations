@@ -1,6 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <string>
+
 #include "proto_automations/compiler/descriptor_bundle.hpp"
 #include "proto_automations/compiler/yaml_io.hpp"
 #include "proto_automations/compiler/compile.hpp"
@@ -202,8 +205,8 @@ triggers:
     for (pb_size_t i = 0; i < spec.named_exprs_count; ++i) {
         names.push_back(spec.named_exprs[i].name);
     }
-    REQUIRE(std::find(names.begin(), names.end(), "too_hot")  != names.end());
-    REQUIRE(std::find(names.begin(), names.end(), "too_cold") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), std::string("too_hot"))  != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), std::string("too_cold")) != names.end());
 
     // Two triggers, both edge, both rate-limited, both NAMED_REF conditions
     REQUIRE(spec.triggers_count == 2);
