@@ -1,0 +1,65 @@
+name: WASM YAML Compiler
+
+on:
+  push:
+    paths:
+      - "wasm/**"
+      - "lib/proto_automations/compiler/**"
+      - "test_host/tests/test_pa_compiler_abi*.cpp"
+      - "test_host/tests/pa_compiler_abi_fixtures.hpp"
+      - "test_host/CMakeLists.txt"
+      - ".github/workflows/wasm-compiler.yml"
+  pull_request:
+    paths:
+      - "wasm/**"
+      - "lib/proto_automations/compiler/**"
+      - "test_host/tests/test_pa_compiler_abi*.cpp"
+      - "test_host/tests/pa_compiler_abi_fixtures.hpp"
+      - "test_host/CMakeLists.txt"
+      - ".github/workflows/wasm-compiler.yml"
+
+jobs:
+  host-abi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure and build host tests
+        run: |
+          cd test_host
+          cmake -B build -S .
+          cmake --build build
+
+      - name: Run unit tests
+        run: |
+          cd test_host
+          ctest --test-dir build --output-on-failure
+
+  wasm-vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.57
+
+      - name: Build WASM module
+        run: |
+          cd wasm
+          emcmake cmake -B build -S .
+          cmake --build build
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: wasm/package-lock.json
+
+      - name: Vitest
+        run: |
+          cd wasm
+          npm ci
+          npm test

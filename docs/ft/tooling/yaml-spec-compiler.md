@@ -8,7 +8,7 @@ Authoring an `AutomationSpec` today requires writing C++ that manipulates nanopb
 
 1. Lives outside `proto-automations` — not available to C++ consumers.
 2. Requires manually-supplied `Bindings` (name → tag number maps) — error-prone and duplicates information already in `.proto` files.
-3. Has no WASM target — cannot run in a browser-based automation editor.
+3. Had no WASM target — addressed by `wasm/` + `@proto-automations/compiler` (host CLI still pending).
 
 ## Solution
 
@@ -173,8 +173,11 @@ auto dr = decompile(spec_bytes, spec_len, bundle);
 
 ### WASM C ABI
 
+Declared in `wasm/include/pa_compiler.h`. Implemented in `wasm/src/pa_wasm.cpp`.
+
 ```c
-// Returns nullptr on success; caller must free() the returned error string.
+// Returns nullptr on success; non-null error string on failure (must be freed with pa_free_output).
+// On success, *out is malloc'd; caller must free with pa_free_output.
 const char* pa_compile(const uint8_t* descset, size_t descset_len,
                        const char*    yaml,     size_t yaml_len,
                        uint8_t**      out,      size_t* out_len);
@@ -182,7 +185,28 @@ const char* pa_compile(const uint8_t* descset, size_t descset_len,
 const char* pa_decompile(const uint8_t* descset, size_t descset_len,
                          const uint8_t* spec,    size_t spec_len,
                          char**         out,     size_t* out_len);
+
+// Free any pointer allocated by pa_compile / pa_decompile (including error strings).
+void pa_free_output(void* ptr);
 ```
+
+### JavaScript module (npm)
+
+Package: `@proto-automations/compiler`
+
+```ts
+import { createCompiler } from '@proto-automations/compiler';
+
+const compiler = await createCompiler(); // loads WASM, returns ready instance
+
+// compile: YAML text + FileDescriptorSet bytes → AutomationSpec bytes
+const specBytes: Uint8Array = compiler.compile(descsetBytes, yamlText);
+
+// decompile: AutomationSpec bytes + FileDescriptorSet bytes → YAML text
+const yaml: string = compiler.decompile(descsetBytes, specBytes);
+```
+
+Throws `CompilerError` (with `.message`) on failure. `createCompiler()` resolves once the WASM module is initialised; subsequent calls to `compile` / `decompile` are synchronous.
 
 ### CLI
 
@@ -193,9 +217,51 @@ proto_automations_decompile --descriptor-set <path> [--in <pb>]    [--out <yaml>
 
 `--in`/`--out` default to stdin/stdout when omitted.
 
+## Distribution
+
+| Target | Status | Output | Location |
+|--------|--------|--------|----------|
+| C++ core + host tests | Shipped | `lib/proto_automations/compiler/` | CMake via `test_host/` |
+| C ABI + host ABI tests | Shipped | `pa_compile`, `pa_decompile`, `pa_free_output` | `wasm/include/pa_compiler.h`, `wasm/src/pa_wasm.cpp` |
+| WASM + JS glue | Shipped | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` (build artifact, not committed) |
+| npm package | Shipped | `@proto-automations/compiler` | `wasm/` (`package.json`) |
+| Host CLI | Planned | `proto_automations_compile`, `proto_automations_decompile` | `tools/` (not yet wired in CMake) |
+
+The WASM build uses the Emscripten toolchain. The CLI and WASM builds share
+`lib/proto_automations/compiler/` and `wasm/src/pa_wasm.cpp` with no conditional code paths.
+
+Host Catch2 ABI tests link `pa_wasm.cpp` natively (same translation unit as WASM).
+CI: `.github/workflows/wasm-compiler.yml` runs host `ctest` and Vitest against an Emscripten build.
+
+## Build
+
+### Host ABI tests (standard CMake)
+
+```sh
+cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+# Links pa_wasm.cpp for C ABI coverage (206+ tests including [abi] tag)
+```
+
+### Host CLI (planned)
+
+```sh
+# Not yet implemented — future: test_host/build/proto_automations_compile
+```
+
+### WASM (Emscripten)
+
+```sh
+# Requires: emcmake / emcc from Emscripten SDK
+cd wasm && emcmake cmake -B build -S . && cmake --build build
+# Produces: wasm/dist/pa_compiler.wasm
+#           wasm/dist/pa_compiler.js
+
+cd wasm && npm ci && npm test   # Vitest (requires dist/ from emcmake build above)
+```
+
 ## Error Model
 
-All errors surface as a `CompileError` exception (C++) / non-null return string (C ABI) / non-zero exit code (CLI) with a human-readable message. Where possible, line and column numbers are included (YAML parse errors always include position; semantic errors include the path/key that triggered them).
+All errors surface as a `CompileError` exception (C++) / non-null return string (C ABI) / non-zero exit code (CLI) / thrown `CompilerError` (JS) with a human-readable message. Where possible, line and column numbers are included (YAML parse errors always include position; semantic errors include the path/key that triggered them).
 
 ## Constraints
 
@@ -203,3 +269,5 @@ All errors surface as a `CompileError` exception (C++) / non-null return string 
 - `lib/proto_automations/core/` is unchanged.
 - `proto/automation_spec.proto` wire format is unchanged.
 - Memory: host and WASM builds may use heap freely; the compiler is not a hot path.
+- The C ABI (`wasm/src/pa_wasm.cpp`) has no `#ifdef` or platform-conditional code — it compiles identically on host and WASM.
+- `pa_free_output` must be used for all pointers allocated by the C ABI (both output bytes and error strings).
