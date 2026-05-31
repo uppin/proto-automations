@@ -173,8 +173,11 @@ auto dr = decompile(spec_bytes, spec_len, bundle);
 
 ### WASM C ABI
 
+Declared in `wasm/include/pa_compiler.h`. Implemented in `wasm/src/pa_wasm.cpp`.
+
 ```c
-// Returns nullptr on success; caller must free() the returned error string.
+// Returns nullptr on success; non-null error string on failure (must be freed with pa_free_output).
+// On success, *out is malloc'd; caller must free with pa_free_output.
 const char* pa_compile(const uint8_t* descset, size_t descset_len,
                        const char*    yaml,     size_t yaml_len,
                        uint8_t**      out,      size_t* out_len);
@@ -182,7 +185,28 @@ const char* pa_compile(const uint8_t* descset, size_t descset_len,
 const char* pa_decompile(const uint8_t* descset, size_t descset_len,
                          const uint8_t* spec,    size_t spec_len,
                          char**         out,     size_t* out_len);
+
+// Free any pointer allocated by pa_compile / pa_decompile (including error strings).
+void pa_free_output(void* ptr);
 ```
+
+### JavaScript module (npm)
+
+Package: `@proto-automations/compiler`
+
+```ts
+import { createCompiler } from '@proto-automations/compiler';
+
+const compiler = await createCompiler(); // loads WASM, returns ready instance
+
+// compile: YAML text + FileDescriptorSet bytes → AutomationSpec bytes
+const specBytes: Uint8Array = compiler.compile(descsetBytes, yamlText);
+
+// decompile: AutomationSpec bytes + FileDescriptorSet bytes → YAML text
+const yaml: string = compiler.decompile(descsetBytes, specBytes);
+```
+
+Throws `CompilerError` (with `.message`) on failure. `createCompiler()` resolves once the WASM module is initialised; subsequent calls to `compile` / `decompile` are synchronous.
 
 ### CLI
 
@@ -193,9 +217,39 @@ proto_automations_decompile --descriptor-set <path> [--in <pb>]    [--out <yaml>
 
 `--in`/`--out` default to stdin/stdout when omitted.
 
+## Distribution
+
+| Target | Output | Location |
+|--------|--------|----------|
+| Host CLI | `proto_automations_compile`, `proto_automations_decompile` binaries | `tools/` (built via host CMake) |
+| WASM + JS glue | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` |
+| npm package | `@proto-automations/compiler` | `wasm/` (`package.json`) |
+
+The WASM build uses the Emscripten toolchain. The CLI and WASM builds share
+`lib/proto_automations/compiler/` and `wasm/src/pa_wasm.cpp` with no conditional code paths.
+
+## Build
+
+### Host CLI (standard CMake)
+
+```sh
+cd test_host && cmake -B build -S . && cmake --build build
+# Produces: test_host/build/proto_automations_compile
+#           test_host/build/proto_automations_decompile
+```
+
+### WASM (Emscripten)
+
+```sh
+# Requires: emcmake / emcc from Emscripten SDK
+cd wasm && emcmake cmake -B build -S . && cmake --build build
+# Produces: wasm/dist/pa_compiler.wasm
+#           wasm/dist/pa_compiler.js
+```
+
 ## Error Model
 
-All errors surface as a `CompileError` exception (C++) / non-null return string (C ABI) / non-zero exit code (CLI) with a human-readable message. Where possible, line and column numbers are included (YAML parse errors always include position; semantic errors include the path/key that triggered them).
+All errors surface as a `CompileError` exception (C++) / non-null return string (C ABI) / non-zero exit code (CLI) / thrown `CompilerError` (JS) with a human-readable message. Where possible, line and column numbers are included (YAML parse errors always include position; semantic errors include the path/key that triggered them).
 
 ## Constraints
 
@@ -203,3 +257,5 @@ All errors surface as a `CompileError` exception (C++) / non-null return string 
 - `lib/proto_automations/core/` is unchanged.
 - `proto/automation_spec.proto` wire format is unchanged.
 - Memory: host and WASM builds may use heap freely; the compiler is not a hot path.
+- The C ABI (`wasm/src/pa_wasm.cpp`) has no `#ifdef` or platform-conditional code — it compiles identically on host and WASM.
+- `pa_free_output` must be used for all pointers allocated by the C ABI (both output bytes and error strings).
