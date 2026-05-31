@@ -10,7 +10,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@proto-automations/compiler": path.join(dir, "src", "index.ts"),
+      "@proto-automations/compiler": path.join(dir, "dist", "index.js"),
     },
   },
 });

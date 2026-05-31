@@ -44,8 +44,8 @@ type PaCompilerFactory = (
   config?: Record<string, unknown>,
 ) => Promise<PaCompilerModule>;
 
-const wasmDir = dirname(fileURLToPath(import.meta.url));
-const distDir = join(wasmDir, "..", "dist");
+const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const distDir = join(packageRoot, "dist");
 
 async function loadWasmModule(): Promise<PaCompilerModule> {
   const wasmUrl = pathToFileURL(join(distDir, "pa_compiler.js")).href;
