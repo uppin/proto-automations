@@ -1,6 +1,13 @@
 /tmp/
 tmp/
 test_host/build/
+# Dev tooling build dirs and reports
+test_host/build-coverage/
+test_host/build-asan/
+test_host/build-profile/
+reports/
+# Nix build symlink
+result
 wasm/build/
 wasm/dist/
 wasm/node_modules/
