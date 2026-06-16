@@ -1,5 +1,7 @@
 #include "proto_automations/loaded_spec.hpp"
 
+#include "proto_automations/behavior_tree.hpp"
+
 #include <pb_decode.h>
 
 #include <cstring>
@@ -256,6 +258,12 @@ bool LoadedSpec::validate(std::string& err) const {
             err = "held_value duplicate output_path";
             return false;
         }
+    }
+
+    for (pb_size_t i = 0; i < spec.behavior_trees_count; ++i) {
+        if (!validate_behavior_tree(spec.behavior_trees[i], static_cast<std::uint32_t>(ec),
+                                    err))
+            return false;
     }
 
     return true;

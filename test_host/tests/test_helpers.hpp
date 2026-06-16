@@ -1,5 +1,6 @@
 #pragma once
 
+#include "proto_automations/action_runtime.hpp"
 #include "proto_automations/engine.hpp"
 #include "proto_automations/loaded_spec.hpp"
 #include "proto_automations/ports.hpp"
@@ -74,6 +75,30 @@ struct FakeEmit final : IEmitSink {
     std::vector<Rec> records;
     void emit(std::uint32_t message_id, const std::uint8_t* data, std::size_t len) override {
         records.push_back({message_id, std::vector<std::uint8_t>(data, data + len)});
+    }
+};
+
+/**
+ * Scriptable IActionRuntime: per-action_id status (default kSuccess), tick/halt call
+ * counts, and an ordered log of halted action_ids for preemption assertions.
+ */
+struct FakeActionRuntime final : IActionRuntime {
+    std::map<std::uint32_t, NodeStatus> status;
+    std::map<std::uint32_t, int> tick_calls;
+    std::map<std::uint32_t, int> halt_calls;
+    std::vector<std::uint32_t> halt_order;
+
+    NodeStatus tick_action(std::uint32_t action_id, const Value* args,
+                           std::size_t arg_count) override {
+        (void)args;
+        (void)arg_count;
+        tick_calls[action_id]++;
+        auto it = status.find(action_id);
+        return it == status.end() ? NodeStatus::kSuccess : it->second;
+    }
+    void halt_action(std::uint32_t action_id) override {
+        halt_calls[action_id]++;
+        halt_order.push_back(action_id);
     }
 };
 

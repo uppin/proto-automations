@@ -23,6 +23,7 @@ add_library(proto_automations_core STATIC
   ../lib/proto_automations/core/src/trigger_dispatcher.cpp
   ../lib/proto_automations/core/src/engine.cpp
   ../lib/proto_automations/core/src/held_value.cpp
+  ../lib/proto_automations/core/src/behavior_tree.cpp
 )
 target_include_directories(proto_automations_core PUBLIC
   ../lib/proto_automations/core/include
@@ -103,6 +104,8 @@ add_executable(unit_tests
   tests/test_held_value.cpp
   tests/test_metrics.cpp
   tests/test_task_queue.cpp
+  tests/test_behavior_tree.cpp
+  tests/test_behavior_tree_engine.cpp
   # Compiler / YAML spec tests
   tests/test_descriptor_bundle.cpp
   tests/test_yaml_compiler.cpp

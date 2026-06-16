@@ -24,12 +24,14 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
 
     auto it = slots_.find(name);
     if (it != slots_.end()) {
+        halt_trees(it->second);
         teardown_derived_values(it->second);
         it->second.spec = std::move(candidate);
         it->second.expr.reset(it->second.spec->spec.expr_nodes_count);
         it->second.triggers.reset(it->second.spec->spec.triggers_count);
         it->second.paused = false;
         setup_derived_values(it->second);
+        setup_trees(it->second);
         auto_metrics_[name].reset();
         prev_synced_auto_[name].reset();
     } else {
@@ -39,6 +41,7 @@ Engine::LoadResult Engine::load_spec(const std::string& name, const std::uint8_t
         slot.triggers.reset(slot.spec->spec.triggers_count);
         auto [ins, _] = slots_.emplace(name, std::move(slot));
         setup_derived_values(ins->second);
+        setup_trees(ins->second);
         auto_metrics_[name] = Metrics{};
         prev_synced_auto_[name] = Metrics{};
     }
@@ -55,16 +58,19 @@ Engine::LoadResult Engine::load_spec_from_tree(const std::string& name,
 
     auto it = slots_.find(name);
     if (it != slots_.end()) {
+        halt_trees(it->second);
         it->second.spec = std::move(candidate);
         it->second.expr.reset(it->second.spec->spec.expr_nodes_count);
         it->second.triggers.reset(it->second.spec->spec.triggers_count);
         it->second.paused = false;
+        setup_trees(it->second);
     } else {
         Slot slot;
         slot.spec = std::move(candidate);
         slot.expr.reset(slot.spec->spec.expr_nodes_count);
         slot.triggers.reset(slot.spec->spec.triggers_count);
-        slots_.emplace(name, std::move(slot));
+        auto [ins, _] = slots_.emplace(name, std::move(slot));
+        setup_trees(ins->second);
     }
     return LoadResult::kOk;
 }
@@ -73,6 +79,7 @@ bool Engine::unload(const std::string& name) {
     auto it = slots_.find(name);
     if (it == slots_.end())
         return false;
+    halt_trees(it->second);
     teardown_derived_values(it->second);
     slots_.erase(it);
     auto_metrics_.erase(name);
@@ -205,6 +212,13 @@ void Engine::process_tick() {
             continue;
         for (auto& dv : slot.derived_values)
             dv->tick(t);
+    }
+    for (auto& [name, slot] : slots_) {
+        if (slot.paused || slot.trees.empty())
+            continue;
+        BtContext ctx = make_bt_context(slot, t);
+        for (auto& tree : slot.trees)
+            tree->tick(ctx);
     }
     run_triggers();
     sync_metrics();
@@ -375,6 +389,36 @@ void Engine::teardown_derived_values(Slot& slot) {
         state_.unwatch(wid);
     slot.derived_watch_ids.clear();
     slot.derived_values.clear();
+}
+
+BtContext Engine::make_bt_context(Slot& slot, std::uint64_t now_ms) {
+    BtContext ctx;
+    ctx.state = &state_;
+    ctx.spec = slot.spec.get();
+    ctx.expr = &slot.expr;
+    ctx.actions = actions_;
+    ctx.now_ms = now_ms;
+    return ctx;
+}
+
+void Engine::setup_trees(Slot& slot) {
+    slot.trees.clear();
+    const auto& spec = slot.spec->spec;
+    for (pb_size_t i = 0; i < spec.behavior_trees_count; ++i) {
+        std::string err;
+        auto tree = build_tree(spec.behavior_trees[i], err);
+        if (tree)
+            slot.trees.push_back(std::move(tree));
+    }
+}
+
+void Engine::halt_trees(Slot& slot) {
+    if (slot.trees.empty())
+        return;
+    BtContext ctx = make_bt_context(slot, now_ms());
+    for (auto& tree : slot.trees)
+        tree->halt(ctx);
+    slot.trees.clear();
 }
 
 bool Engine::is_derived_output(const std::vector<std::uint32_t>& path) const {

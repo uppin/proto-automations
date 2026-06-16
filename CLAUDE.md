@@ -85,8 +85,9 @@ Hexagonal (ports & adapters) pattern:
 3. **StateTree** — typed `Value` tree of decoded message state; supports `merge_message` for per-field merge without replacing the root; path-specific `watch`/`unwatch` for change notifications
 4. **ExprEvaluator** — flat expression DAG (comparisons, logic, arithmetic, edges, ForDuration, window aggregates)
 5. **Triggers** — evaluate conditions and dispatch actions
-6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink`, `ITaskQueue` interfaces for testability
+6. **Ports** — `IClock`, `IHandlerRegistry`, `IEmitSink`, `ITaskQueue`, `IActionRuntime` interfaces for testability
 7. **Task Queue** — `ITaskQueue` port decouples entry points from processing; `InMemoryTaskQueue` is the default FIFO implementation; entry points enqueue then auto-drain
+8. **Behavior Trees** — optional status-driven control layer (`BehaviorNode` tree of Sequence/Fallback/Parallel composites + Condition/Action leaves) that complements the flat `Trigger` model; reuses the expr pool as Condition leaves and `StateTree` as blackboard
 
 ### Engine
 
@@ -103,6 +104,7 @@ Hexagonal (ports & adapters) pattern:
 
 - **Metrics** — `Engine` tracks 12 operational counters (messages received/decoded, state changes, triggers fired/evaluated, actions executed by type, ticks, watch notifications, spec loads). `metrics()` returns global counters; `automation_metrics(name)` returns per-automation counters. Metrics are synced to the state tree at reserved paths under tag `0xFFFE`, so automations can reference them via `FIELD_REF` expressions. `reset_metrics()` zeros all counters and state tree values.
 - **Task queue** — entry points (`on_message`, `tick`, `set_value`, `set_values`) enqueue `Task` variants into an `ITaskQueue` port, then auto-drain. Default `InMemoryTaskQueue` (FIFO, in-memory). `set_task_queue(ITaskQueue*)` injects a custom implementation. Drain has a re-entrancy guard: watch callbacks that call `set_value()` enqueue rather than recurse; the task is processed after the current task completes.
+- **Behavior trees** — each `Slot` may own `BehaviorTreeRunner` trees built from `AutomationSpec.behavior_trees` at `load_spec`. Tri-state ticking (`NodeStatus` SUCCESS/FAILURE/RUNNING) with memory + reactive composites and a cancellable `IActionRuntime` port (`set_action_runtime`). Trees tick in `process_tick()` (after derived values, before triggers) — `tick()` cadence only; `unload`/reload halts running trees for clean cancellation. Reactive composites preempt lower-priority running children within one tick.
 - **Debug output** — define `PA_DEBUG` for `printf`-based debug output, or define `PA_DEBUG_PRINT(fmt, ...)` to route to a custom sink.
 
 The `ProtoAutomations` Arduino facade uses `Engine` internally. The legacy `load_spec(data, len, err)` overload uses the default name `"default"`.
