@@ -27,13 +27,18 @@
       ];
     in {
       # mkShellNoCC: do NOT inject a Nix stdenv compiler — the host gcc is used.
-      devShells.${system}.default = pkgs.mkShellNoCC {
-        packages = toolchain;
-        shellHook = ''
-          echo "proto-automations devShell (host compiler + Nix tools)"
-          echo "  gcc=$(gcc -dumpversion)  gcov=$(gcov -dumpversion)  cmake=$(cmake --version | head -1 | cut -d' ' -f3)"
-          echo "  tools: lcov gcovr valgrind perf flamegraph"
-        '';
+      devShells.${system} = {
+        probe = pkgs.mkShell {
+          packages = [ pkgs.cmake pkgs.ninja pkgs.valgrind pkgs.glibc.debug ];
+        };
+        default = pkgs.mkShellNoCC {
+          packages = toolchain;
+          shellHook = ''
+            echo "proto-automations devShell (host compiler + Nix tools)"
+            echo "  gcc=$(gcc -dumpversion)  gcov=$(gcov -dumpversion)  cmake=$(cmake --version | head -1 | cut -d' ' -f3)"
+            echo "  tools: lcov gcovr valgrind perf flamegraph"
+          '';
+        };
       };
     };
 }

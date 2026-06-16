@@ -388,6 +388,7 @@ struct CompiledMessage {
 static CompiledMessage compile_message(const MessageSource& m,
                                         const DescriptorBundle& bundle) {
     CompiledMessage cm;
+    try {
 
     // Resolve message id: symbolic name → msg_id annotation, or integer literal
     bool all_digits = !m.id.empty() && std::all_of(m.id.begin(), m.id.end(), ::isdigit);
@@ -466,6 +467,13 @@ static CompiledMessage compile_message(const MessageSource& m,
     cm.desc.fields_count = static_cast<pb_size_t>(cm.fields.size());
     cm.desc.fields = cm.fields.empty() ? nullptr : cm.fields.data();
     return cm;
+    } catch (...) {
+        // CompiledMessage is a POD with no destructor; free names allocated
+        // before the throw so a partially-built cm doesn't leak on error paths.
+        pb_free(cm.desc.name);
+        for (auto& fd : cm.fields) pb_free(fd.name);
+        throw;
+    }
 }
 
 // ── Held value compilation ────────────────────────────────────────────────────
@@ -624,6 +632,50 @@ static proto_automations_Trigger compile_trigger(
 
 // ── Public entry: compile ─────────────────────────────────────────────────────
 
+// RAII owner for the nanopb pointer fields held by compile()'s local vectors.
+// Frees them on any scope exit — success or thrown CompileError — mirroring how
+// CompileCtx's destructor owns the expr_node/named_expr allocations. Without this,
+// a CompileError thrown mid-assembly leaks the already-built message/trigger/
+// held_value allocations (the previous explicit cleanup only ran on success).
+namespace {
+struct OwnedSpecParts {
+    std::vector<CompiledMessage>& messages;
+    std::vector<proto_automations_Trigger>& triggers;
+    std::vector<proto_automations_HeldValueBinding>& held_values;
+    ~OwnedSpecParts() {
+        for (auto& tr : triggers) {
+            for (pb_size_t i = 0; i < tr.actions_count; ++i) {
+                auto& act = tr.actions[i];
+                if (act.which_kind == proto_automations_Action_call_handler_tag) {
+                    pb_free(act.kind.call_handler.name);
+                    pb_free(act.kind.call_handler.args);
+                } else if (act.which_kind == proto_automations_Action_emit_message_tag) {
+                    if (act.kind.emit_message.assigns) {
+                        for (pb_size_t j = 0; j < act.kind.emit_message.assigns_count; ++j) {
+                            pb_free(act.kind.emit_message.assigns[j].path);
+                        }
+                        pb_free(act.kind.emit_message.assigns);
+                    }
+                } else if (act.which_kind == proto_automations_Action_set_state_tag) {
+                    pb_free(act.kind.set_state.path);
+                }
+            }
+            pb_free(tr.actions);
+        }
+        for (auto& hb : held_values) {
+            pb_free(hb.source_path);
+            pb_free(hb.output_path);
+        }
+        for (auto& cm : messages) {
+            pb_free(cm.desc.name);
+            for (auto& fd : cm.fields) {
+                pb_free(fd.name);
+            }
+        }
+    }
+};
+} // namespace
+
 CompileResult compile(const SpecSource& spec, const DescriptorBundle& bundle) {
     CompileResult result;
     // NOTE: CompileError propagates as an exception.
@@ -634,8 +686,14 @@ CompileResult compile(const SpecSource& spec, const DescriptorBundle& bundle) {
         CompileCtx ctx{bundle};
         ctx.strict = spec.strict;
 
-        // ── Compile message descriptors ──────────────────────────────────────
+        // Locals owning nanopb pointer fields; freed via the guard on any exit
+        // (success or thrown CompileError), so partially-built specs don't leak.
         std::vector<CompiledMessage> compiled_msgs;
+        std::vector<proto_automations_Trigger> triggers;
+        std::vector<proto_automations_HeldValueBinding> held_values;
+        OwnedSpecParts owned{compiled_msgs, triggers, held_values};
+
+        // ── Compile message descriptors ──────────────────────────────────────
         compiled_msgs.reserve(spec.messages.size());
         for (const auto& m : spec.messages) {
             compiled_msgs.push_back(compile_message(m, bundle));
@@ -688,14 +746,12 @@ CompileResult compile(const SpecSource& spec, const DescriptorBundle& bundle) {
         }
 
         // ── Compile triggers ─────────────────────────────────────────────────
-        std::vector<proto_automations_Trigger> triggers;
         triggers.reserve(spec.triggers.size());
         for (const auto& t : spec.triggers) {
             triggers.push_back(compile_trigger(t, ctx, msg_id_to_name));
         }
 
         // ── Compile held values ──────────────────────────────────────────────
-        std::vector<proto_automations_HeldValueBinding> held_values;
         std::set<std::string> output_keys;
         for (const auto& hv : spec.held_values) {
             held_values.push_back(compile_held_value(hv, ctx, output_keys));
@@ -742,37 +798,7 @@ CompileResult compile(const SpecSource& spec, const DescriptorBundle& bundle) {
         }
         result.bytes.resize(ostream.bytes_written);
 
-        // Release trigger/held_value heap memory before ctx destructor runs
-        for (auto& tr : triggers) {
-            for (pb_size_t i = 0; i < tr.actions_count; ++i) {
-                auto& act = tr.actions[i];
-                if (act.which_kind == proto_automations_Action_call_handler_tag) {
-                    pb_free(act.kind.call_handler.name);
-                    pb_free(act.kind.call_handler.args);
-                } else if (act.which_kind == proto_automations_Action_emit_message_tag) {
-                    if (act.kind.emit_message.assigns) {
-                        for (pb_size_t j = 0; j < act.kind.emit_message.assigns_count; ++j) {
-                            pb_free(act.kind.emit_message.assigns[j].path);
-                        }
-                        pb_free(act.kind.emit_message.assigns);
-                    }
-                } else if (act.which_kind == proto_automations_Action_set_state_tag) {
-                    pb_free(act.kind.set_state.path);
-                }
-            }
-            pb_free(tr.actions);
-        }
-        for (auto& hb : held_values) {
-            pb_free(hb.source_path);
-            pb_free(hb.output_path);
-        }
-        for (auto& cm : compiled_msgs) {
-            pb_free(cm.desc.name);
-            for (auto& fd : cm.fields) {
-                pb_free(fd.name);
-            }
-        }
-
+        // `owned` (and ctx) free all nanopb pointer fields as this scope unwinds.
     }
 
     return result;
