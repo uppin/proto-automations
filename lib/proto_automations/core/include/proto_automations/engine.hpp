@@ -1,5 +1,7 @@
 #pragma once
 
+#include "proto_automations/action_runtime.hpp"
+#include "proto_automations/behavior_tree.hpp"
 #include "proto_automations/decoder.hpp"
 #include "proto_automations/derived_value.hpp"
 #include "proto_automations/encoder.hpp"
@@ -33,6 +35,7 @@ public:
     void set_clock(IClock* clock) { clock_ = clock; }
     void set_handlers(IHandlerRegistry* h) { handlers_ = h; }
     void set_emit_sink(IEmitSink* e) { emit_ = e; }
+    void set_action_runtime(IActionRuntime* r) { actions_ = r; }
     void set_task_queue(ITaskQueue* q) { queue_ = q ? q : &default_queue_; }
 
     LoadResult load_spec(const std::string& name, const std::uint8_t* data, std::size_t len,
@@ -78,12 +81,17 @@ private:
         TriggerDispatcher triggers;
         std::vector<std::unique_ptr<DerivedValue>> derived_values;
         std::vector<WatchId> derived_watch_ids;
+        std::vector<std::unique_ptr<BehaviorTreeRunner>> trees;
         bool paused = false;
     };
 
     void setup_derived_values(Slot& slot);
     void teardown_derived_values(Slot& slot);
     bool is_derived_output(const std::vector<std::uint32_t>& path) const;
+
+    void setup_trees(Slot& slot);
+    void halt_trees(Slot& slot);
+    BtContext make_bt_context(Slot& slot, std::uint64_t now_ms);
 
     void drain();
     void process_message(MessageTask& task);
@@ -101,6 +109,7 @@ private:
     IClock* clock_ = nullptr;
     IHandlerRegistry* handlers_ = nullptr;
     IEmitSink* emit_ = nullptr;
+    IActionRuntime* actions_ = nullptr;
 
     Metrics global_metrics_;
     std::map<std::string, Metrics> auto_metrics_;

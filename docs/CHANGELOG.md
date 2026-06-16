@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-06-16 — Behavior Tree Runtime: status-driven hierarchical control (core)
+
+A behavior-tree execution layer complementing the flat reactive `Trigger` model — the foundation for autonomous-drone arbitration (reactive priority trees that preempt a running maneuver when a higher-priority safety guard fires). Covers Gaps 1 (tri-state status), 2 (composites), 3 (action lifecycle) & 7 (decorators) from the [gap analysis](dev/1-WIP/behavior-trees-gap-analysis.md).
+
+- **`NodeStatus` + `IActionRuntime`** (`action_runtime.hpp`) — `kSuccess`/`kFailure`/`kRunning`; port for cancellable, multi-tick action leaves with a start → tick → halt lifecycle keyed by a per-instance handle, plus an out-result the engine writes to the blackboard
+- **`BehaviorNode` hierarchy** (`behavior_tree.hpp/.cpp`) — composites `SequenceNode` & `FallbackNode` (memory) + `ReactiveSequenceNode` & `ReactiveFallbackNode` (per-tick re-check) + `ParallelNode` (M-of-N); decorators `InverterNode`, `RetryNode`, `RepeatNode`, `TimeoutNode`, `ForceResultNode`; `ConditionNode` reuses the existing `ExprEvaluator`/expr pool; `ActionNode` evaluates `action_arg_exprs` per tick and writes its result to `result_path`
+- **Reactive preemption** — when a reactive composite resolves at child *i*, lower-priority running children (*i+1…*) are halted (`halt_children(from)`), bounded one-tick latency
+- **Wire schema** — additive `BtNodeKind` (composites + decorators), `BtNode`, `BehaviorTree`, and `AutomationSpec.behavior_trees` (field 7); no existing wire-format constants changed
+- **`validate_behavior_tree`** — shared by `build_tree` and `LoadedSpec::validate` (root/child bounds, childless leaves, decorator single-child + params, parallel thresholds, action arg-expr bounds, single-parent acyclic shape)
+- **Engine integration** — per-`Slot` trees built on `load_spec`, ticked in `process_tick` after derived values & before triggers (tick cadence only), halted on `unload`/reload; `set_action_runtime(IActionRuntime*)`
+- 26 behavior-tree tests (8 acceptance + 18 unit); 232/232 total passing
+- Deferred (future gaps): scoped blackboards & port remapping (Gap 8); BT authoring in the YAML/WASM toolchain
+
+**Files added**: `action_runtime.hpp`, `behavior_tree.hpp/.cpp`, `test_behavior_tree.cpp`, `test_behavior_tree_engine.cpp`, `docs/ft/engine/behavior-tree-runtime.md`, `docs/dev/1-WIP/behavior-tree{s-gap-analysis,-runtime-core}.md`
+**Files modified**: `proto/automation_spec.proto`/`.options`, generated nanopb, `engine.hpp/cpp`, `loaded_spec.cpp`, `test_helpers.hpp`, `test_host/CMakeLists.txt`, `CLAUDE.md`
+
 ## 2026-05-31 — WASM + npm distribution for YAML spec compiler
 
 Browser/Node distribution of the YAML automation spec compiler via Emscripten and a thin C ABI.

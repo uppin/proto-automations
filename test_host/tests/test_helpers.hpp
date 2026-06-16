@@ -1,5 +1,6 @@
 #pragma once
 
+#include "proto_automations/action_runtime.hpp"
 #include "proto_automations/engine.hpp"
 #include "proto_automations/loaded_spec.hpp"
 #include "proto_automations/ports.hpp"
@@ -10,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -74,6 +76,65 @@ struct FakeEmit final : IEmitSink {
     std::vector<Rec> records;
     void emit(std::uint32_t message_id, const std::uint8_t* data, std::size_t len) override {
         records.push_back({message_id, std::vector<std::uint8_t>(data, data + len)});
+    }
+};
+
+/**
+ * Scriptable IActionRuntime keyed by action_id: per-action status (default kSuccess),
+ * start/tick/halt call counts, an ordered halt log for preemption assertions, optional
+ * results emitted on success, and the last evaluated args captured per action.
+ */
+struct FakeActionRuntime final : IActionRuntime {
+    std::map<std::uint32_t, NodeStatus> status;
+    std::map<std::uint32_t, int> start_calls;
+    std::map<std::uint32_t, int> tick_calls;
+    std::map<std::uint32_t, int> halt_calls;
+    std::vector<std::uint32_t> halt_order;
+    std::map<std::uint32_t, Value> results;
+    std::map<std::uint32_t, std::vector<Value>> last_args;
+    std::map<std::uint32_t, std::set<std::uint32_t>> handles; // action_id -> distinct handles
+
+    /** Total times an action was driven this run (first start + subsequent ticks). */
+    int invocations(std::uint32_t action_id) const {
+        int n = 0;
+        auto a = start_calls.find(action_id);
+        if (a != start_calls.end())
+            n += a->second;
+        auto b = tick_calls.find(action_id);
+        if (b != tick_calls.end())
+            n += b->second;
+        return n;
+    }
+
+    NodeStatus drive(std::uint32_t action_id, const Value* args, std::size_t arg_count,
+                     Value& out_result) {
+        last_args[action_id] = std::vector<Value>(args, args + arg_count);
+        auto it = status.find(action_id);
+        NodeStatus s = it == status.end() ? NodeStatus::kSuccess : it->second;
+        if (s == NodeStatus::kSuccess) {
+            auto r = results.find(action_id);
+            if (r != results.end())
+                out_result = r->second;
+        }
+        return s;
+    }
+
+    NodeStatus start_action(std::uint32_t handle, std::uint32_t action_id, const Value* args,
+                            std::size_t arg_count, Value& out_result) override {
+        handles[action_id].insert(handle);
+        start_calls[action_id]++;
+        return drive(action_id, args, arg_count, out_result);
+    }
+    NodeStatus tick_action(std::uint32_t handle, std::uint32_t action_id, const Value* args,
+                           std::size_t arg_count, Value& out_result) override {
+        handles[action_id].insert(handle);
+        tick_calls[action_id]++;
+        return drive(action_id, args, arg_count, out_result);
+    }
+    void halt_action(std::uint32_t handle, std::uint32_t action_id) override {
+        (void)handle;
+        halt_calls[action_id]++;
+        halt_order.push_back(action_id);
     }
 };
 

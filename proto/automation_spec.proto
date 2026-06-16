@@ -162,6 +162,44 @@ message HeldValueBinding {
   uint64 hold_ms = 3;
 }
 
+// Behavior-tree control flow (complements the flat Trigger model).
+enum BtNodeKind {
+  BT_NODE_KIND_SEQUENCE = 0;           // memory
+  BT_NODE_KIND_REACTIVE_SEQUENCE = 1;
+  BT_NODE_KIND_FALLBACK = 2;           // memory
+  BT_NODE_KIND_REACTIVE_FALLBACK = 3;
+  BT_NODE_KIND_PARALLEL = 4;
+  BT_NODE_KIND_CONDITION = 5;
+  BT_NODE_KIND_ACTION = 6;
+  // Decorators (exactly one child).
+  BT_NODE_KIND_INVERTER = 7;
+  BT_NODE_KIND_RETRY = 8;              // re-runs child on failure up to decorator_n attempts
+  BT_NODE_KIND_REPEAT = 9;            // re-runs child on success up to decorator_n times
+  BT_NODE_KIND_TIMEOUT = 10;          // fails if child runs longer than timeout_ms
+  BT_NODE_KIND_FORCE_SUCCESS = 11;
+  BT_NODE_KIND_FORCE_FAILURE = 12;
+}
+
+message BtNode {
+  reserved 5; // formerly action_args (static ScalarConst); use action_arg_exprs
+
+  BtNodeKind kind = 1;
+  repeated uint32 child_indices = 2;    // composites/decorators: indices into BehaviorTree.nodes
+  uint32 condition_root = 3;            // CONDITION: index into AutomationSpec.expr_nodes
+  uint32 action_id = 4;                 // ACTION: id passed to IActionRuntime
+  uint32 success_threshold = 6;         // PARALLEL: M-of-N success (0 => all children)
+  uint32 failure_threshold = 7;         // PARALLEL: F-of-N failure (0 => one child)
+  repeated uint32 action_arg_exprs = 8; // ACTION: expr_nodes indices evaluated per tick into args
+  repeated uint32 result_path = 9;      // ACTION: state-tree path the action result is written to
+  uint32 decorator_n = 10;             // RETRY/REPEAT count
+  uint64 timeout_ms = 11;              // TIMEOUT duration
+}
+
+message BehaviorTree {
+  repeated BtNode nodes = 1;            // flat pool; root referenced by root_index
+  uint32 root_index = 2;
+}
+
 message AutomationSpec {
   repeated MessageDescriptor messages = 1;
   uint32 root_msg_id = 2;
@@ -169,4 +207,5 @@ message AutomationSpec {
   repeated NamedExpr named_exprs = 4;
   repeated Trigger triggers = 5;
   repeated HeldValueBinding held_values = 6;
+  repeated BehaviorTree behavior_trees = 7;
 }
