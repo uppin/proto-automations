@@ -33,6 +33,7 @@ TEST_CASE("EDGE RISING detects false to true") {
     en[1].edge_kind = proto_automations_EdgeKind_EDGE_KIND_RISING;
     en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
     en[1].child_indices[0] = 0;
+    ls.spec_owns_pb_heap_ = true;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
@@ -63,6 +64,7 @@ TEST_CASE("FOR_DURATION requires sustained true") {
     en[1].duration_ms = 50;
     en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
     en[1].child_indices[0] = 0;
+    ls.spec_owns_pb_heap_ = true;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
@@ -95,6 +97,7 @@ TEST_CASE("WINDOW AVG sliding") {
     en[1].aggr_kind = proto_automations_AggrKind_AGGR_KIND_AVG;
     en[1].child_indices = pb_alloc<uint32_t>(en[1].child_indices_count, 1);
     en[1].child_indices[0] = 0;
+    ls.spec_owns_pb_heap_ = true;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();

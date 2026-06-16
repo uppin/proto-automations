@@ -42,6 +42,7 @@ TEST_CASE("CMP and CONST expressions") {
     en[2].child_indices = pb_alloc<uint32_t>(en[2].child_indices_count, 2);
     en[2].child_indices[0] = 0;
     en[2].child_indices[1] = 1;
+    ls.spec_owns_pb_heap_ = true;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
@@ -68,6 +69,7 @@ TEST_CASE("FIELD_REF reads state") {
     en[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
     en[0].field_path = pb_alloc<uint32_t>(en[0].field_path_count, 1);
     en[0].field_path[0] = 1;
+    ls.spec_owns_pb_heap_ = true;
 
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();

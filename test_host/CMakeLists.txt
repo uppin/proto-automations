@@ -4,6 +4,25 @@ project(proto_automations_tests CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# ── Opt-in build modes (default OFF; use a dedicated build dir for each) ───────
+option(PA_COVERAGE "Build with gcov coverage instrumentation" OFF)
+option(PA_SANITIZE "Build with Address/UB/Leak sanitizers"     OFF)
+option(PA_PROFILE  "Build optimized with frame pointers for perf" OFF)
+
+add_library(pa_build_mode INTERFACE)
+if(PA_COVERAGE)
+  target_compile_options(pa_build_mode INTERFACE --coverage -O0 -g)
+  target_link_options(pa_build_mode INTERFACE --coverage)
+endif()
+if(PA_SANITIZE)
+  target_compile_options(pa_build_mode INTERFACE
+    -fsanitize=address,undefined,leak -fno-omit-frame-pointer -g)
+  target_link_options(pa_build_mode INTERFACE -fsanitize=address,undefined,leak)
+endif()
+if(PA_PROFILE)
+  target_compile_options(pa_build_mode INTERFACE -O2 -g -fno-omit-frame-pointer)
+endif()
+
 add_library(nanopb STATIC
   ../lib/proto_automations/third_party/nanopb/pb_common.c
   ../lib/proto_automations/third_party/nanopb/pb_decode.c
@@ -29,7 +48,7 @@ target_include_directories(proto_automations_core PUBLIC
   ../lib/proto_automations/core/include
   ../lib/proto_automations/generated
 )
-target_link_libraries(proto_automations_core PUBLIC nanopb)
+target_link_libraries(proto_automations_core PUBLIC nanopb pa_build_mode)
 target_compile_definitions(proto_automations_core PUBLIC PB_FIELD_32BIT PB_ENABLE_MALLOC)
 
 include(FetchContent)
@@ -59,7 +78,7 @@ add_library(proto_automations_compiler STATIC
 target_include_directories(proto_automations_compiler PUBLIC
   ../lib/proto_automations/compiler/include
 )
-target_link_libraries(proto_automations_compiler PUBLIC proto_automations_core rapidyaml)
+target_link_libraries(proto_automations_compiler PUBLIC proto_automations_core rapidyaml pa_build_mode)
 
 # ── Slim compiler stack for WASM / C ABI (no Engine) ─────────────────────────
 add_library(pa_compiler_spec STATIC
@@ -80,7 +99,7 @@ add_library(pa_compiler_core STATIC
 target_include_directories(pa_compiler_core PUBLIC
   ../lib/proto_automations/compiler/include
 )
-target_link_libraries(pa_compiler_core PUBLIC pa_compiler_spec rapidyaml)
+target_link_libraries(pa_compiler_core PUBLIC pa_compiler_spec rapidyaml pa_build_mode)
 
 add_library(pa_compiler_abi STATIC
   ../wasm/src/pa_wasm.cpp
@@ -124,3 +143,8 @@ target_link_libraries(unit_tests PRIVATE
 
 include(CTest)
 add_test(NAME unit_tests COMMAND unit_tests)
+
+# ── Benchmark harness (profiled under perf via scripts/profile.sh) ────────────
+add_executable(pa_bench benchmarks/bench_main.cpp)
+target_include_directories(pa_bench PRIVATE tests)
+target_link_libraries(pa_bench PRIVATE proto_automations_core)
