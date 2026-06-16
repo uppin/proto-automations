@@ -1,0 +1,4 @@
+# Vendored rapidyaml internal allocation on a parse-error path; not our code.
+leak:ryml_all.hpp
+leak:c4::yml
+leak:ryml

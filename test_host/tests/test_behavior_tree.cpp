@@ -254,6 +254,7 @@ TEST_CASE("ConditionNode evaluates an expression-pool node") {
     ls.spec.expr_nodes[0].field_path =
         pb_alloc<std::uint32_t>(ls.spec.expr_nodes[0].field_path_count, 1);
     ls.spec.expr_nodes[0].field_path[0] = 1;
+    ls.spec_owns_pb_heap_ = true;
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
 
@@ -318,6 +319,7 @@ TEST_CASE("ActionNode evaluates arg expressions and writes its result to the bla
     ls.spec.expr_nodes[0].field_path =
         pb_alloc<std::uint32_t>(ls.spec.expr_nodes[0].field_path_count, 1);
     ls.spec.expr_nodes[0].field_path[0] = 1;
+    ls.spec_owns_pb_heap_ = true;
     ls.rebuild_named_map();
     ls.rebuild_decoder_table();
 
