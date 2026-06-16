@@ -143,3 +143,8 @@ target_link_libraries(unit_tests PRIVATE
 
 include(CTest)
 add_test(NAME unit_tests COMMAND unit_tests)
+
+# ── Benchmark harness (profiled under perf via scripts/profile.sh) ────────────
+add_executable(pa_bench benchmarks/bench_main.cpp)
+target_include_directories(pa_bench PRIVATE tests)
+target_link_libraries(pa_bench PRIVATE proto_automations_core)
