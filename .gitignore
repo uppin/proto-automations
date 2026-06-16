@@ -5,6 +5,7 @@ test_host/build/
 test_host/build-coverage/
 test_host/build-asan/
 test_host/build-profile/
+test_host/build-valgrind/
 reports/
 # Nix build symlink
 result
