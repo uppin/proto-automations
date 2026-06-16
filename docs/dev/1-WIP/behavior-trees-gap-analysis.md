@@ -132,17 +132,17 @@ attitude control (100–400 Hz) stays in firmware, out of BT scope.
 
 ## Prioritized gaps
 
-| # | Gap | Severity |
-|---|-----|----------|
-| 1 | Tri-state status (`RUNNING/SUCCESS/FAILURE`) + tick/halt contract | 🔴 keystone |
-| 2 | Composite control-flow (Sequence/Fallback/Parallel) | 🔴 foundational |
-| 3 | Long-running / async cancellable actions (`onStart/onRunning/onHalted`) | 🔴 |
-| 4 | Preemption / halt propagation (`onHalted` cleanup) | 🔴 drone-critical |
-| 5 | Priority arbitration / exclusivity | 🟡 |
-| 6 | Memory vs. reactive composites (cross-tick cursor) | 🟡 |
-| 7 | Decorators (Inverter/Retry/Repeat/Timeout) | 🟡 |
-| 8 | Subtree composition & reuse / port remapping / scoped blackboard | 🟢 |
-| 9 | Structured action results back to blackboard | 🟢 |
+| # | Gap | Severity | Status |
+|---|-----|----------|--------|
+| 1 | Tri-state status (`RUNNING/SUCCESS/FAILURE`) + tick/halt contract | 🔴 keystone | ✅ done |
+| 2 | Composite control-flow (Sequence/Fallback/Parallel) | 🔴 foundational | ✅ done |
+| 3 | Long-running / async cancellable actions (`onStart/onRunning/onHalted`) | 🔴 | ✅ done |
+| 4 | Preemption / halt propagation (`onHalted` cleanup) | 🔴 drone-critical | ✅ done (via 1/2) |
+| 5 | Priority arbitration / exclusivity | 🟡 | ✅ done (Fallback) |
+| 6 | Memory vs. reactive composites (cross-tick cursor) | 🟡 | ✅ done |
+| 7 | Decorators (Inverter/Retry/Repeat/Timeout) | 🟡 | ✅ done |
+| 8 | Subtree composition & reuse / port remapping / scoped blackboard | 🟢 | deferred |
+| 9 | Structured action results back to blackboard | 🟢 | ✅ done (via 3) |
 
 ## Recommended direction
 

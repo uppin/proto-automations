@@ -2,6 +2,7 @@
 
 #include "proto_automations/evaluator.hpp"
 #include "proto_automations/loaded_spec.hpp"
+#include "proto_automations/state_tree.hpp"
 
 #include <limits>
 
@@ -157,6 +158,102 @@ void ParallelNode::halt(BtContext& ctx) {
     reset();
 }
 
+// ── Decorators ────────────────────────────────────────────────────────────────
+
+NodeStatus InverterNode::tick(BtContext& ctx) {
+    if (children_.empty())
+        return NodeStatus::kFailure;
+    NodeStatus s = children_[0]->tick(ctx);
+    if (s == NodeStatus::kSuccess)
+        return NodeStatus::kFailure;
+    if (s == NodeStatus::kFailure)
+        return NodeStatus::kSuccess;
+    return NodeStatus::kRunning;
+}
+void InverterNode::halt(BtContext& ctx) { halt_children(ctx); }
+
+RetryNode::RetryNode(std::uint32_t max_attempts) : max_attempts_(max_attempts) {}
+NodeStatus RetryNode::tick(BtContext& ctx) {
+    if (children_.empty())
+        return NodeStatus::kFailure;
+    NodeStatus s = children_[0]->tick(ctx);
+    if (s == NodeStatus::kSuccess) {
+        attempts_ = 0;
+        return NodeStatus::kSuccess;
+    }
+    if (s == NodeStatus::kFailure) {
+        ++attempts_;
+        if (attempts_ < max_attempts_) {
+            children_[0]->halt(ctx); // reset child for the next attempt
+            return NodeStatus::kRunning;
+        }
+        attempts_ = 0;
+        return NodeStatus::kFailure;
+    }
+    return NodeStatus::kRunning;
+}
+void RetryNode::halt(BtContext& ctx) {
+    halt_children(ctx);
+    attempts_ = 0;
+}
+
+RepeatNode::RepeatNode(std::uint32_t count) : count_(count) {}
+NodeStatus RepeatNode::tick(BtContext& ctx) {
+    if (children_.empty())
+        return NodeStatus::kSuccess;
+    NodeStatus s = children_[0]->tick(ctx);
+    if (s == NodeStatus::kFailure) {
+        done_ = 0;
+        return NodeStatus::kFailure;
+    }
+    if (s == NodeStatus::kSuccess) {
+        ++done_;
+        if (done_ < count_) {
+            children_[0]->halt(ctx);
+            return NodeStatus::kRunning;
+        }
+        done_ = 0;
+        return NodeStatus::kSuccess;
+    }
+    return NodeStatus::kRunning;
+}
+void RepeatNode::halt(BtContext& ctx) {
+    halt_children(ctx);
+    done_ = 0;
+}
+
+TimeoutNode::TimeoutNode(std::uint64_t timeout_ms) : timeout_ms_(timeout_ms) {}
+NodeStatus TimeoutNode::tick(BtContext& ctx) {
+    if (children_.empty())
+        return NodeStatus::kFailure;
+    if (!running_) {
+        start_ms_ = ctx.now_ms;
+        running_ = true;
+    }
+    if (ctx.now_ms - start_ms_ >= timeout_ms_) {
+        children_[0]->halt(ctx);
+        running_ = false;
+        return NodeStatus::kFailure;
+    }
+    NodeStatus s = children_[0]->tick(ctx);
+    if (s != NodeStatus::kRunning)
+        running_ = false;
+    return s;
+}
+void TimeoutNode::halt(BtContext& ctx) {
+    halt_children(ctx);
+    running_ = false;
+}
+
+ForceResultNode::ForceResultNode(NodeStatus forced) : forced_(forced) {}
+NodeStatus ForceResultNode::tick(BtContext& ctx) {
+    if (children_.empty())
+        return forced_;
+    NodeStatus s = children_[0]->tick(ctx);
+    return s == NodeStatus::kRunning ? NodeStatus::kRunning : forced_;
+}
+void ForceResultNode::halt(BtContext& ctx) { halt_children(ctx); }
+
 // ── ConditionNode ─────────────────────────────────────────────────────────────
 
 ConditionNode::ConditionNode(std::uint32_t condition_root) : condition_root_(condition_root) {}
@@ -172,23 +269,37 @@ NodeStatus ConditionNode::tick(BtContext& ctx) {
 
 // ── ActionNode ────────────────────────────────────────────────────────────────
 
-ActionNode::ActionNode(std::uint32_t action_id, std::vector<Value> args)
-    : action_id_(action_id), args_(std::move(args)) {}
+ActionNode::ActionNode(std::uint32_t handle, std::uint32_t action_id,
+                       std::vector<std::uint32_t> arg_exprs,
+                       std::vector<std::uint32_t> result_path)
+    : handle_(handle), action_id_(action_id), arg_exprs_(std::move(arg_exprs)),
+      result_path_(std::move(result_path)), arg_buf_(arg_exprs_.size()) {}
 
 NodeStatus ActionNode::tick(BtContext& ctx) {
     if (!ctx.actions) {
         running_ = false;
         return NodeStatus::kFailure;
     }
-    const Value* args = args_.empty() ? nullptr : args_.data();
-    NodeStatus s = ctx.actions->tick_action(action_id_, args, args_.size());
+    if (ctx.expr && ctx.spec && ctx.state) {
+        std::string err;
+        for (std::size_t i = 0; i < arg_exprs_.size(); ++i)
+            ctx.expr->eval_as_value(*ctx.spec, arg_exprs_[i], *ctx.state, ctx.now_ms,
+                                    arg_buf_[i], err);
+    }
+    const Value* args = arg_buf_.empty() ? nullptr : arg_buf_.data();
+    Value result;
+    NodeStatus s =
+        running_ ? ctx.actions->tick_action(handle_, action_id_, args, arg_buf_.size(), result)
+                 : ctx.actions->start_action(handle_, action_id_, args, arg_buf_.size(), result);
     running_ = (s == NodeStatus::kRunning);
+    if (s == NodeStatus::kSuccess && !result_path_.empty() && ctx.state)
+        ctx.state->set_at_path(result_path_, std::move(result));
     return s;
 }
 
 void ActionNode::halt(BtContext& ctx) {
     if (running_ && ctx.actions)
-        ctx.actions->halt_action(action_id_);
+        ctx.actions->halt_action(handle_, action_id_);
     running_ = false;
 }
 
@@ -223,6 +334,20 @@ bool is_composite(proto_automations_BtNodeKind kind) {
     }
 }
 
+bool is_decorator(proto_automations_BtNodeKind kind) {
+    switch (kind) {
+    case proto_automations_BtNodeKind_BT_NODE_KIND_INVERTER:
+    case proto_automations_BtNodeKind_BT_NODE_KIND_RETRY:
+    case proto_automations_BtNodeKind_BT_NODE_KIND_REPEAT:
+    case proto_automations_BtNodeKind_BT_NODE_KIND_TIMEOUT:
+    case proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_SUCCESS:
+    case proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_FAILURE:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool validate_node(const proto_automations_BehaviorTree& wire, std::uint32_t idx,
                    std::uint32_t expr_node_count, std::vector<bool>& visited,
                    std::string& err) {
@@ -246,6 +371,21 @@ bool validate_node(const proto_automations_BehaviorTree& wire, std::uint32_t idx
                 return false;
             }
         }
+    } else if (is_decorator(n.kind)) {
+        if (child_count != 1) {
+            err = "bt decorator needs exactly one child";
+            return false;
+        }
+        if ((n.kind == proto_automations_BtNodeKind_BT_NODE_KIND_RETRY ||
+             n.kind == proto_automations_BtNodeKind_BT_NODE_KIND_REPEAT) &&
+            n.decorator_n == 0) {
+            err = "bt retry/repeat needs decorator_n >= 1";
+            return false;
+        }
+        if (n.kind == proto_automations_BtNodeKind_BT_NODE_KIND_TIMEOUT && n.timeout_ms == 0) {
+            err = "bt timeout needs timeout_ms > 0";
+            return false;
+        }
     } else {
         if (child_count != 0) {
             err = "bt leaf node has children";
@@ -255,6 +395,14 @@ bool validate_node(const proto_automations_BehaviorTree& wire, std::uint32_t idx
             n.condition_root >= expr_node_count) {
             err = "bt condition_root out of range";
             return false;
+        }
+        if (n.kind == proto_automations_BtNodeKind_BT_NODE_KIND_ACTION) {
+            for (pb_size_t a = 0; a < n.action_arg_exprs_count; ++a) {
+                if (n.action_arg_exprs[a] >= expr_node_count) {
+                    err = "bt action arg expr out of range";
+                    return false;
+                }
+            }
         }
     }
 
@@ -266,12 +414,12 @@ bool validate_node(const proto_automations_BehaviorTree& wire, std::uint32_t idx
 }
 
 std::unique_ptr<BehaviorNode> build_node(const proto_automations_BehaviorTree& wire,
-                                         std::uint32_t idx) {
+                                         std::uint32_t idx, std::uint32_t& next_handle) {
     const proto_automations_BtNode& n = wire.nodes[idx];
 
     auto build_composite = [&](std::unique_ptr<CompositeNode> node) -> std::unique_ptr<BehaviorNode> {
         for (pb_size_t c = 0; c < n.child_indices_count; ++c)
-            node->add_child(build_node(wire, n.child_indices[c]));
+            node->add_child(build_node(wire, n.child_indices[c], next_handle));
         node->finalize();
         return node;
     };
@@ -288,14 +436,27 @@ std::unique_ptr<BehaviorNode> build_node(const proto_automations_BehaviorTree& w
     case proto_automations_BtNodeKind_BT_NODE_KIND_PARALLEL:
         return build_composite(
             std::make_unique<ParallelNode>(n.success_threshold, n.failure_threshold));
+    case proto_automations_BtNodeKind_BT_NODE_KIND_INVERTER:
+        return build_composite(std::make_unique<InverterNode>());
+    case proto_automations_BtNodeKind_BT_NODE_KIND_RETRY:
+        return build_composite(std::make_unique<RetryNode>(n.decorator_n));
+    case proto_automations_BtNodeKind_BT_NODE_KIND_REPEAT:
+        return build_composite(std::make_unique<RepeatNode>(n.decorator_n));
+    case proto_automations_BtNodeKind_BT_NODE_KIND_TIMEOUT:
+        return build_composite(std::make_unique<TimeoutNode>(n.timeout_ms));
+    case proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_SUCCESS:
+        return build_composite(std::make_unique<ForceResultNode>(NodeStatus::kSuccess));
+    case proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_FAILURE:
+        return build_composite(std::make_unique<ForceResultNode>(NodeStatus::kFailure));
     case proto_automations_BtNodeKind_BT_NODE_KIND_CONDITION:
         return std::make_unique<ConditionNode>(n.condition_root);
     case proto_automations_BtNodeKind_BT_NODE_KIND_ACTION: {
-        std::vector<Value> args;
-        args.reserve(n.action_args_count);
-        for (pb_size_t a = 0; a < n.action_args_count; ++a)
-            args.push_back(value_from_scalar_pb(n.action_args[a]));
-        return std::make_unique<ActionNode>(n.action_id, std::move(args));
+        std::vector<std::uint32_t> arg_exprs(n.action_arg_exprs,
+                                             n.action_arg_exprs + n.action_arg_exprs_count);
+        std::vector<std::uint32_t> result_path(n.result_path,
+                                               n.result_path + n.result_path_count);
+        return std::make_unique<ActionNode>(next_handle++, n.action_id, std::move(arg_exprs),
+                                            std::move(result_path));
     }
     }
     return nullptr;
@@ -323,7 +484,8 @@ std::unique_ptr<BehaviorTreeRunner> build_tree(const proto_automations_BehaviorT
     // unknown, so structural validation only.
     if (!validate_behavior_tree(wire, std::numeric_limits<std::uint32_t>::max(), err))
         return nullptr;
-    auto root = build_node(wire, wire.root_index);
+    std::uint32_t next_handle = 0;
+    auto root = build_node(wire, wire.root_index, next_handle);
     if (!root) {
         err = "bt build failed";
         return nullptr;

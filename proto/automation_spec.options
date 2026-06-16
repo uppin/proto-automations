@@ -16,7 +16,8 @@ proto_automations.AutomationSpec.behavior_trees type:FT_POINTER
 proto_automations.HeldValueBinding.source_path type:FT_POINTER
 proto_automations.HeldValueBinding.output_path type:FT_POINTER
 proto_automations.BtNode.child_indices      type:FT_POINTER
-proto_automations.BtNode.action_args        type:FT_POINTER
+proto_automations.BtNode.action_arg_exprs   type:FT_POINTER
+proto_automations.BtNode.result_path        type:FT_POINTER
 proto_automations.BehaviorTree.nodes        type:FT_POINTER
 
 # String fields → FT_POINTER (unbounded)

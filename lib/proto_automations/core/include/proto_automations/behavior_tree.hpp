@@ -98,6 +98,64 @@ private:
     std::uint32_t failure_count_ = 0;
 };
 
+/** Base for single-child decorators; uses children_[0]. */
+class DecoratorNode : public CompositeNode {};
+
+/** Inverts a terminal child status (SUCCESS<->FAILURE); RUNNING passes through. */
+class InverterNode final : public DecoratorNode {
+public:
+    NodeStatus tick(BtContext& ctx) override;
+    void halt(BtContext& ctx) override;
+};
+
+/** Re-runs the child on FAILURE up to `max_attempts` total attempts. */
+class RetryNode final : public DecoratorNode {
+public:
+    explicit RetryNode(std::uint32_t max_attempts);
+    NodeStatus tick(BtContext& ctx) override;
+    void halt(BtContext& ctx) override;
+
+private:
+    std::uint32_t max_attempts_;
+    std::uint32_t attempts_ = 0;
+};
+
+/** Re-runs the child on SUCCESS up to `count` times. */
+class RepeatNode final : public DecoratorNode {
+public:
+    explicit RepeatNode(std::uint32_t count);
+    NodeStatus tick(BtContext& ctx) override;
+    void halt(BtContext& ctx) override;
+
+private:
+    std::uint32_t count_;
+    std::uint32_t done_ = 0;
+};
+
+/** Fails (and halts the child) if the child stays RUNNING longer than timeout_ms. */
+class TimeoutNode final : public DecoratorNode {
+public:
+    explicit TimeoutNode(std::uint64_t timeout_ms);
+    NodeStatus tick(BtContext& ctx) override;
+    void halt(BtContext& ctx) override;
+
+private:
+    std::uint64_t timeout_ms_;
+    std::uint64_t start_ms_ = 0;
+    bool running_ = false;
+};
+
+/** Maps a terminal child status to a fixed result; RUNNING passes through. */
+class ForceResultNode final : public DecoratorNode {
+public:
+    explicit ForceResultNode(NodeStatus forced);
+    NodeStatus tick(BtContext& ctx) override;
+    void halt(BtContext& ctx) override;
+
+private:
+    NodeStatus forced_;
+};
+
 /** Leaf evaluating an expression-pool node: truthy -> kSuccess, falsy -> kFailure. */
 class ConditionNode final : public BehaviorNode {
 public:
@@ -108,16 +166,24 @@ private:
     std::uint32_t condition_root_;
 };
 
-/** Leaf delegating to IActionRuntime; cancellable via halt. */
+/**
+ * Leaf delegating to IActionRuntime. Evaluates its argument expressions each tick, drives the
+ * start/tick/halt lifecycle via a per-instance handle, and writes the runtime's result to the
+ * blackboard at result_path on success.
+ */
 class ActionNode final : public BehaviorNode {
 public:
-    ActionNode(std::uint32_t action_id, std::vector<Value> args);
+    ActionNode(std::uint32_t handle, std::uint32_t action_id,
+               std::vector<std::uint32_t> arg_exprs, std::vector<std::uint32_t> result_path);
     NodeStatus tick(BtContext& ctx) override;
     void halt(BtContext& ctx) override;
 
 private:
+    std::uint32_t handle_;
     std::uint32_t action_id_;
-    std::vector<Value> args_;
+    std::vector<std::uint32_t> arg_exprs_;
+    std::vector<std::uint32_t> result_path_;
+    std::vector<Value> arg_buf_;
     bool running_ = false;
 };
 

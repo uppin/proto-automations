@@ -104,14 +104,14 @@ TEST_CASE("Reactive root preempts a running action when a higher-priority guard 
 
     // Battery OK: mission runs, nothing halted.
     eng.tick();
-    CHECK(rt.tick_calls[kMission] >= 1);
+    CHECK(rt.invocations(kMission) >= 1);
     CHECK(rt.halt_calls[kMission] == 0);
 
     // Battery low: higher-priority branch preempts the running mission.
     eng.set_value({1}, Value::Bool(true));
     eng.tick();
     CHECK(rt.halt_calls[kMission] >= 1);
-    CHECK(rt.tick_calls[kRtl] >= 1);
+    CHECK(rt.invocations(kRtl) >= 1);
 }
 
 TEST_CASE("Memory sequence resumes a multi-step mission across ticks") {
@@ -151,13 +151,13 @@ TEST_CASE("Memory sequence resumes a multi-step mission across ticks") {
 
     eng.tick(); // arm SUCCESS -> takeoff RUNNING (cursor at takeoff)
     eng.tick(); // memory: resumes at takeoff, must NOT re-tick arm
-    CHECK(rt.tick_calls[kArm] == 1);
-    CHECK(rt.tick_calls[kTakeoff] == 2);
+    CHECK(rt.invocations(kArm) == 1);
+    CHECK(rt.invocations(kTakeoff) == 2);
 
     rt.status[kTakeoff] = NodeStatus::kSuccess;
     eng.tick(); // takeoff SUCCESS -> advance to waypoint
-    CHECK(rt.tick_calls[kArm] == 1);
-    CHECK(rt.tick_calls[kWaypoint] >= 1);
+    CHECK(rt.invocations(kArm) == 1);
+    CHECK(rt.invocations(kWaypoint) >= 1);
 }
 
 TEST_CASE("Behavior-tree condition leaf reuses the existing expression DAG") {
@@ -211,12 +211,12 @@ TEST_CASE("Behavior-tree condition leaf reuses the existing expression DAG") {
     auto low = make_double_payload(1, 5.0);
     eng.on_message(1, low.data(), low.size());
     eng.tick(); // condition false -> action not reached
-    CHECK(rt.tick_calls[kMarker] == 0);
+    CHECK(rt.invocations(kMarker) == 0);
 
     auto high = make_double_payload(1, 15.0);
     eng.on_message(1, high.data(), high.size());
     eng.tick(); // condition true -> action ticked
-    CHECK(rt.tick_calls[kMarker] >= 1);
+    CHECK(rt.invocations(kMarker) >= 1);
 }
 
 TEST_CASE("Parallel aborts siblings when the failure threshold is met") {
@@ -289,7 +289,7 @@ TEST_CASE("Unloading an automation halts its in-flight actions") {
     REQUIRE(eng.load_spec("a", blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
 
     eng.tick();
-    REQUIRE(rt.tick_calls[kFlying] >= 1);
+    REQUIRE(rt.invocations(kFlying) >= 1);
 
     REQUIRE(eng.unload("a"));
     CHECK(rt.halt_calls[kFlying] >= 1);
@@ -353,4 +353,91 @@ TEST_CASE("Behavior-tree spec round-trips and rejects malformed pools") {
         CHECK(eng.load_spec("bad2", blob.data(), blob.size(), err) ==
               Engine::LoadResult::kValidateFailed);
     }
+}
+
+TEST_CASE("Action result is written to the blackboard via the engine") {
+    constexpr std::uint32_t kCompute = 300;
+
+    SpecGuard sg;
+    auto& s = sg.spec;
+    one_field_msg(s, proto_automations_ScalarKind_SCALAR_KIND_BOOL);
+
+    auto& bt = alloc_one_tree(s);
+    bt.root_index = 0;
+    auto* n = alloc_nodes(bt, 1);
+    n[0].kind = proto_automations_BtNodeKind_BT_NODE_KIND_ACTION;
+    n[0].action_id = kCompute;
+    n[0].result_path = pb_alloc<std::uint32_t>(n[0].result_path_count, 1);
+    n[0].result_path[0] = 7;
+
+    std::vector<std::uint8_t> blob;
+    REQUIRE(encode_spec(s, blob));
+
+    FakeClock clk;
+    FakeActionRuntime rt;
+    rt.status[kCompute] = NodeStatus::kSuccess;
+    rt.results[kCompute] = Value::Double(42.0);
+
+    Engine eng;
+    eng.set_clock(&clk);
+    eng.set_action_runtime(&rt);
+
+    std::string err;
+    REQUIRE(eng.load_spec("a", blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+
+    eng.tick();
+    const Value* out = eng.state().get_at_path({7});
+    REQUIRE(out != nullptr);
+    CHECK(out->as_number() == 42.0);
+}
+
+TEST_CASE("Inverter decorator flips a guard through the engine") {
+    constexpr std::uint32_t kAct = 301;
+
+    SpecGuard sg;
+    auto& s = sg.spec;
+    one_field_msg(s, proto_automations_ScalarKind_SCALAR_KIND_BOOL);
+
+    // expr[0] = FIELD_REF{1}
+    s.expr_nodes = pb_alloc<proto_automations_ExprNode>(s.expr_nodes_count, 1);
+    s.expr_nodes[0].kind = proto_automations_ExprKind_EXPR_KIND_FIELD_REF;
+    s.expr_nodes[0].field_path = pb_alloc<std::uint32_t>(s.expr_nodes[0].field_path_count, 1);
+    s.expr_nodes[0].field_path[0] = 1;
+
+    // Sequence[ Inverter[ Condition(flag) ], Action ]
+    auto& bt = alloc_one_tree(s);
+    bt.root_index = 0;
+    auto* n = alloc_nodes(bt, 4);
+    n[0].kind = proto_automations_BtNodeKind_BT_NODE_KIND_SEQUENCE;
+    set_children(n[0], {1, 3});
+    n[1].kind = proto_automations_BtNodeKind_BT_NODE_KIND_INVERTER;
+    set_children(n[1], {2});
+    n[2].kind = proto_automations_BtNodeKind_BT_NODE_KIND_CONDITION;
+    n[2].condition_root = 0;
+    n[3].kind = proto_automations_BtNodeKind_BT_NODE_KIND_ACTION;
+    n[3].action_id = kAct;
+
+    std::vector<std::uint8_t> blob;
+    REQUIRE(encode_spec(s, blob));
+
+    FakeClock clk;
+    FakeActionRuntime rt;
+    rt.status[kAct] = NodeStatus::kSuccess;
+
+    Engine eng;
+    eng.set_clock(&clk);
+    eng.set_action_runtime(&rt);
+
+    std::string err;
+    REQUIRE(eng.load_spec("a", blob.data(), blob.size(), err) == Engine::LoadResult::kOk);
+
+    // flag false -> Condition FAILURE -> Inverter SUCCESS -> action runs
+    eng.tick();
+    CHECK(rt.invocations(kAct) >= 1);
+
+    // flag true -> Condition SUCCESS -> Inverter FAILURE -> action gated out
+    const int before = rt.invocations(kAct);
+    eng.set_value({1}, Value::Bool(true));
+    eng.tick();
+    CHECK(rt.invocations(kAct) == before);
 }

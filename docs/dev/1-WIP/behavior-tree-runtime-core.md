@@ -1,4 +1,4 @@
-# Changeset: Behavior Tree Runtime — Core (Gaps 1 & 2)
+# Changeset: Behavior Tree Runtime — Core (Gaps 1, 2, 3 & 7)
 
 **PRD:** [behavior-tree-runtime](../../ft/engine/behavior-tree-runtime.md)
 **Background:** [behavior-trees-gap-analysis](./behavior-trees-gap-analysis.md)
@@ -90,6 +90,23 @@ port (the slice of Gap 3 needed to make action leaves runnable).
 `validate_behavior_tree` (shared by `build_tree` and `LoadedSpec::validate`), and Engine
 wiring (build trees on `load_spec`, tick in `process_tick` after derived values & before
 triggers, halt on `unload`/reload).
+
+### Extension — Gaps 3 & 7 (same PR)
+
+Added after the initial Gap 1+2 slice, on the same branch:
+
+- **Gap 3 — action lifecycle / args / results**: `IActionRuntime` evolved to
+  `start_action` / `tick_action` / `halt_action`, each keyed by a per-instance `handle`
+  (build_tree assigns a unique handle per `ActionNode`, so concurrent instances of one
+  `action_id` are distinct). `ActionNode` evaluates `action_arg_exprs` (expr-pool indices)
+  against the blackboard each tick and writes the runtime's result to `result_path` on
+  success. Static `action_args` (field 5) removed — constants are expressible as `CONST`
+  expr nodes; field reserved.
+- **Gap 7 — decorators**: `InverterNode`, `RetryNode(n)`, `RepeatNode(n)`,
+  `TimeoutNode(ms)`, `ForceResultNode` (FORCE_SUCCESS/FAILURE). New `BtNodeKind` values
+  7–12 and `BtNode` fields `decorator_n`/`timeout_ms`; validated as single-child with
+  required params.
+- +9 tests (2 acceptance, 7 unit) → **232/232 passing**.
 
 ### Technical decisions
 

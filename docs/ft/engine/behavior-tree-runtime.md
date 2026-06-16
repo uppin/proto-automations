@@ -7,9 +7,10 @@ and cancellable long-running actions with top-down `halt()`. The target use case
 autonomous-drone arbitration — a reactive priority tree that preempts a running maneuver
 when a higher-priority safety guard fires.
 
-This PRD covers **Gap 1** (status + node contract) and **Gap 2** (composites) from the
-[behavior-trees gap analysis](../../dev/1-WIP/behavior-trees-gap-analysis.md), plus the
-minimal action-runtime port required to make action leaves runnable.
+This PRD covers **Gap 1** (status + node contract), **Gap 2** (composites), **Gap 3**
+(action lifecycle, expression-evaluated args, structured results) and **Gap 7**
+(decorators) from the
+[behavior-trees gap analysis](../../dev/1-WIP/behavior-trees-gap-analysis.md).
 
 ## Concepts
 
@@ -39,9 +40,23 @@ mutates it via messages / `set_value`, and BT actions affect the world through t
 - **Condition leaf** — reuses an existing `expr_nodes` entry (`condition_root`). Returns
   `kSuccess` if the expression is truthy, `kFailure` otherwise. Never `kRunning`,
   side-effect-free (matches BT condition semantics).
-- **Action leaf** — delegates to the `IActionRuntime` port keyed by `action_id` (with
-  optional static `ScalarConst` args). Returns the runtime's status; `halt()` cancels an
-  in-flight action.
+- **Action leaf** — delegates to the `IActionRuntime` port keyed by `action_id`, driving a
+  start → tick → halt lifecycle via a per-instance handle. Arguments are `expr_nodes`
+  indices (`action_arg_exprs`) evaluated against the blackboard each tick; on `kSuccess` the
+  runtime's result is written to `result_path`. `halt()` cancels an in-flight action.
+
+### Decorators
+
+A **decorator** wraps exactly one child and transforms its status:
+
+- **Inverter** — SUCCESS↔FAILURE; RUNNING passes through.
+- **Retry(n)** — re-runs the child on FAILURE up to `n` total attempts (RUNNING between
+  attempts), then FAILURE; SUCCESS passes.
+- **Repeat(n)** — re-runs the child on SUCCESS up to `n` times (RUNNING between), then
+  SUCCESS; FAILURE passes.
+- **Timeout(ms)** — fails (and halts the child) if the child stays RUNNING for ≥ `ms`.
+- **ForceSuccess / ForceFailure** — map any terminal status to a fixed result; RUNNING
+  passes through.
 
 ## Node Semantics
 
@@ -53,7 +68,12 @@ mutates it via messages / `set_value`, and BT actions affect the world through t
 | ReactiveFallback | re-tick from child 0; first child RUNNING (all prior FAILURE) | first child SUCCESS; halt lower running child | all children FAILURE this tick | halt running child |
 | Parallel | thresholds not yet met | `success_threshold` children SUCCESS | `failure_threshold` children FAILURE | halt all unfinished children |
 | Condition | never | expression truthy | expression falsy | no-op |
-| Action | runtime returns RUNNING | runtime SUCCESS | runtime FAILURE | if running, `halt_action(id)` (idempotent) |
+| Action | runtime returns RUNNING | runtime SUCCESS | runtime FAILURE | if running, `halt_action` (idempotent) |
+| Inverter | child RUNNING | child FAILURE | child SUCCESS | halt child |
+| Retry(n) | child FAILURE with attempts left | child SUCCESS | child FAILURE after n attempts | halt child |
+| Repeat(n) | child SUCCESS with reps left | child SUCCESS n times | child FAILURE | halt child |
+| Timeout(ms) | child RUNNING within deadline | child SUCCESS | child FAILURE, or deadline exceeded | halt child |
+| ForceSuccess/Failure | child RUNNING | forced (Success) | forced (Failure) | halt child |
 
 - **Empty composites**: Sequence and Parallel → `kSuccess`; Fallback → `kFailure`.
 - **Memory vs. reactive**: memory composites keep a cursor and do not re-tick completed
@@ -73,16 +93,26 @@ enum BtNodeKind {
   BT_NODE_KIND_PARALLEL = 4;
   BT_NODE_KIND_CONDITION = 5;
   BT_NODE_KIND_ACTION = 6;
+  BT_NODE_KIND_INVERTER = 7;           // decorators (exactly one child)
+  BT_NODE_KIND_RETRY = 8;
+  BT_NODE_KIND_REPEAT = 9;
+  BT_NODE_KIND_TIMEOUT = 10;
+  BT_NODE_KIND_FORCE_SUCCESS = 11;
+  BT_NODE_KIND_FORCE_FAILURE = 12;
 }
 
 message BtNode {
+  reserved 5;                           // formerly action_args (static ScalarConst)
   BtNodeKind kind = 1;
-  repeated uint32 child_indices = 2;    // composites: indices into BehaviorTree.nodes
+  repeated uint32 child_indices = 2;    // composites/decorators: indices into BehaviorTree.nodes
   uint32 condition_root = 3;            // CONDITION: index into AutomationSpec.expr_nodes
   uint32 action_id = 4;                 // ACTION: id passed to IActionRuntime
-  repeated ScalarConst action_args = 5; // ACTION: static args
   uint32 success_threshold = 6;         // PARALLEL: M-of-N success (0 => all children)
   uint32 failure_threshold = 7;         // PARALLEL: F-of-N failure (0 => one child)
+  repeated uint32 action_arg_exprs = 8; // ACTION: expr_nodes indices evaluated per tick
+  repeated uint32 result_path = 9;      // ACTION: state-tree path the result is written to
+  uint32 decorator_n = 10;             // RETRY/REPEAT count
+  uint64 timeout_ms = 11;              // TIMEOUT duration
 }
 
 message BehaviorTree {
@@ -108,9 +138,13 @@ enum class NodeStatus { kSuccess, kFailure, kRunning };
 class IActionRuntime {
 public:
     virtual ~IActionRuntime() = default;
-    virtual NodeStatus tick_action(uint32_t action_id,
-                                   const Value* args, size_t arg_count) = 0;
-    virtual void halt_action(uint32_t action_id) = 0;
+    // First tick of an instance (idle -> running); populate out_result for kSuccess.
+    virtual NodeStatus start_action(uint32_t handle, uint32_t action_id,
+                                    const Value* args, size_t n, Value& out_result) = 0;
+    // Subsequent ticks while kRunning.
+    virtual NodeStatus tick_action(uint32_t handle, uint32_t action_id,
+                                   const Value* args, size_t n, Value& out_result) = 0;
+    virtual void halt_action(uint32_t handle, uint32_t action_id) = 0;
 };
 
 // behavior_tree.hpp
@@ -139,10 +173,13 @@ std::unique_ptr<BehaviorTreeRunner>
 build_tree(const proto_automations_BehaviorTree& wire, std::string& err);
 ```
 
-Subclasses: `SequenceNode`, `ReactiveSequenceNode`, `FallbackNode`,
-`ReactiveFallbackNode`, `ParallelNode`, `ConditionNode`, `ActionNode`. Children are owned
-by `std::unique_ptr`, built once at `load_spec` (setup-time allocation; no per-tick heap
-use — honors the embedded static-buffer constraint).
+Subclasses: composites `SequenceNode`, `ReactiveSequenceNode`, `FallbackNode`,
+`ReactiveFallbackNode`, `ParallelNode`; decorators `InverterNode`, `RetryNode`,
+`RepeatNode`, `TimeoutNode`, `ForceResultNode`; leaves `ConditionNode`, `ActionNode`.
+Children are owned by `std::unique_ptr`, built once at `load_spec`; composites pre-size
+per-child buffers via `finalize()` so `tick()` performs no heap allocation — honoring the
+embedded static-buffer constraint. Each `ActionNode` is assigned a unique handle at build
+time so concurrent instances of the same `action_id` are tracked independently.
 
 The wire C structs are `proto_automations_BehaviorTree` / `proto_automations_BtNode`; the
 runtime C++ classes are `BehaviorTreeRunner` / `BehaviorNode`.
@@ -170,6 +207,9 @@ For each `behavior_trees[i]`:
 - `CONDITION.condition_root` is a valid `expr_nodes` index; `CONDITION`/`ACTION` are leaves
   (no children).
 - `PARALLEL`: `success_threshold` and `failure_threshold` ≤ child count.
+- **Decorators**: exactly one child; `RETRY`/`REPEAT` require `decorator_n ≥ 1`; `TIMEOUT`
+  requires `timeout_ms > 0`.
+- `ACTION`: each `action_arg_exprs` entry is a valid `expr_nodes` index.
 - **Tree integrity**: each reachable node has at most one parent; no cycles. Multi-parent or
   cyclic pools are rejected as `kValidateFailed`.
 
@@ -185,6 +225,5 @@ For each `behavior_trees[i]`:
 | Conditions | `ExprNode` DAG | **same** `ExprNode` DAG (reused as Condition leaves) |
 | Shared state | `StateTree` | **same** `StateTree` (blackboard) |
 
-Out of scope for this slice (deferred): rich action lifecycle and expression-evaluated
-action args (Gap 3), decorators (Gap 7), scoped/sub-tree blackboards and port remapping
-(Gap 8), and BT authoring in the YAML/WASM toolchain.
+Out of scope (deferred): scoped/sub-tree blackboards and port remapping (Gap 8), and BT
+authoring in the YAML/WASM toolchain.

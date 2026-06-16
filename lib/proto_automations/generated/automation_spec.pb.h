@@ -82,7 +82,14 @@ typedef enum _proto_automations_BtNodeKind {
     proto_automations_BtNodeKind_BT_NODE_KIND_REACTIVE_FALLBACK = 3,
     proto_automations_BtNodeKind_BT_NODE_KIND_PARALLEL = 4,
     proto_automations_BtNodeKind_BT_NODE_KIND_CONDITION = 5,
-    proto_automations_BtNodeKind_BT_NODE_KIND_ACTION = 6
+    proto_automations_BtNodeKind_BT_NODE_KIND_ACTION = 6,
+    /* Decorators (exactly one child). */
+    proto_automations_BtNodeKind_BT_NODE_KIND_INVERTER = 7,
+    proto_automations_BtNodeKind_BT_NODE_KIND_RETRY = 8, /* re-runs child on failure up to decorator_n attempts */
+    proto_automations_BtNodeKind_BT_NODE_KIND_REPEAT = 9, /* re-runs child on success up to decorator_n times */
+    proto_automations_BtNodeKind_BT_NODE_KIND_TIMEOUT = 10, /* fails if child runs longer than timeout_ms */
+    proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_SUCCESS = 11,
+    proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_FAILURE = 12
 } proto_automations_BtNodeKind;
 
 /* Struct definitions */
@@ -191,13 +198,17 @@ typedef struct _proto_automations_HeldValueBinding {
 typedef struct _proto_automations_BtNode {
     proto_automations_BtNodeKind kind;
     pb_size_t child_indices_count;
-    uint32_t *child_indices; /* composites: indices into BehaviorTree.nodes */
+    uint32_t *child_indices; /* composites/decorators: indices into BehaviorTree.nodes */
     uint32_t condition_root; /* CONDITION: index into AutomationSpec.expr_nodes */
     uint32_t action_id; /* ACTION: id passed to IActionRuntime */
-    pb_size_t action_args_count;
-    struct _proto_automations_ScalarConst *action_args; /* ACTION: static args */
     uint32_t success_threshold; /* PARALLEL: M-of-N success (0 => all children) */
     uint32_t failure_threshold; /* PARALLEL: F-of-N failure (0 => one child) */
+    pb_size_t action_arg_exprs_count;
+    uint32_t *action_arg_exprs; /* ACTION: expr_nodes indices evaluated per tick into args */
+    pb_size_t result_path_count;
+    uint32_t *result_path; /* ACTION: state-tree path the action result is written to */
+    uint32_t decorator_n; /* RETRY/REPEAT count */
+    uint64_t timeout_ms; /* TIMEOUT duration */
 } proto_automations_BtNode;
 
 typedef struct _proto_automations_BehaviorTree {
@@ -261,8 +272,8 @@ extern "C" {
 #define _proto_automations_FireMode_ARRAYSIZE ((proto_automations_FireMode)(proto_automations_FireMode_FIRE_MODE_LEVEL+1))
 
 #define _proto_automations_BtNodeKind_MIN proto_automations_BtNodeKind_BT_NODE_KIND_SEQUENCE
-#define _proto_automations_BtNodeKind_MAX proto_automations_BtNodeKind_BT_NODE_KIND_ACTION
-#define _proto_automations_BtNodeKind_ARRAYSIZE ((proto_automations_BtNodeKind)(proto_automations_BtNodeKind_BT_NODE_KIND_ACTION+1))
+#define _proto_automations_BtNodeKind_MAX proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_FAILURE
+#define _proto_automations_BtNodeKind_ARRAYSIZE ((proto_automations_BtNodeKind)(proto_automations_BtNodeKind_BT_NODE_KIND_FORCE_FAILURE+1))
 
 #define proto_automations_FieldDescriptor_kind_ENUMTYPE proto_automations_ScalarKind
 
@@ -302,7 +313,7 @@ extern "C" {
 #define proto_automations_Action_init_default    {0, {proto_automations_CallHandlerAction_init_default}}
 #define proto_automations_Trigger_init_default   {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
 #define proto_automations_HeldValueBinding_init_default {0, NULL, 0, NULL, 0}
-#define proto_automations_BtNode_init_default    {_proto_automations_BtNodeKind_MIN, 0, NULL, 0, 0, 0, NULL, 0, 0}
+#define proto_automations_BtNode_init_default    {_proto_automations_BtNodeKind_MIN, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, NULL, 0, 0}
 #define proto_automations_BehaviorTree_init_default {0, NULL, 0}
 #define proto_automations_AutomationSpec_init_default {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL}
 #define proto_automations_FieldDescriptor_init_zero {0, NULL, _proto_automations_ScalarKind_MIN, 0, 0}
@@ -317,7 +328,7 @@ extern "C" {
 #define proto_automations_Action_init_zero       {0, {proto_automations_CallHandlerAction_init_zero}}
 #define proto_automations_Trigger_init_zero      {0, 0, NULL, _proto_automations_FireMode_MIN, 0}
 #define proto_automations_HeldValueBinding_init_zero {0, NULL, 0, NULL, 0}
-#define proto_automations_BtNode_init_zero       {_proto_automations_BtNodeKind_MIN, 0, NULL, 0, 0, 0, NULL, 0, 0}
+#define proto_automations_BtNode_init_zero       {_proto_automations_BtNodeKind_MIN, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, NULL, 0, 0}
 #define proto_automations_BehaviorTree_init_zero {0, NULL, 0}
 #define proto_automations_AutomationSpec_init_zero {0, NULL, 0, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL}
 
@@ -373,9 +384,12 @@ extern "C" {
 #define proto_automations_BtNode_child_indices_tag 2
 #define proto_automations_BtNode_condition_root_tag 3
 #define proto_automations_BtNode_action_id_tag   4
-#define proto_automations_BtNode_action_args_tag 5
 #define proto_automations_BtNode_success_threshold_tag 6
 #define proto_automations_BtNode_failure_threshold_tag 7
+#define proto_automations_BtNode_action_arg_exprs_tag 8
+#define proto_automations_BtNode_result_path_tag 9
+#define proto_automations_BtNode_decorator_n_tag 10
+#define proto_automations_BtNode_timeout_ms_tag  11
 #define proto_automations_BehaviorTree_nodes_tag 1
 #define proto_automations_BehaviorTree_root_index_tag 2
 #define proto_automations_AutomationSpec_messages_tag 1
@@ -496,12 +510,14 @@ X(a, STATIC,   SINGULAR, UENUM,    kind,              1) \
 X(a, POINTER,  REPEATED, UINT32,   child_indices,     2) \
 X(a, STATIC,   SINGULAR, UINT32,   condition_root,    3) \
 X(a, STATIC,   SINGULAR, UINT32,   action_id,         4) \
-X(a, POINTER,  REPEATED, MESSAGE,  action_args,       5) \
 X(a, STATIC,   SINGULAR, UINT32,   success_threshold,   6) \
-X(a, STATIC,   SINGULAR, UINT32,   failure_threshold,   7)
+X(a, STATIC,   SINGULAR, UINT32,   failure_threshold,   7) \
+X(a, POINTER,  REPEATED, UINT32,   action_arg_exprs,   8) \
+X(a, POINTER,  REPEATED, UINT32,   result_path,       9) \
+X(a, STATIC,   SINGULAR, UINT32,   decorator_n,      10) \
+X(a, STATIC,   SINGULAR, UINT64,   timeout_ms,       11)
 #define proto_automations_BtNode_CALLBACK NULL
 #define proto_automations_BtNode_DEFAULT NULL
-#define proto_automations_BtNode_action_args_MSGTYPE proto_automations_ScalarConst
 
 #define proto_automations_BehaviorTree_FIELDLIST(X, a) \
 X(a, POINTER,  REPEATED, MESSAGE,  nodes,             1) \
