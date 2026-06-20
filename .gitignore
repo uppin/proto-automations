@@ -7,8 +7,9 @@ test_host/build-asan/
 test_host/build-profile/
 test_host/build-valgrind/
 reports/
-# Nix build symlink
+# Nix build symlinks and dev shell GC root
 result
+.nix-profile
 wasm/build/
 wasm/dist/
 wasm/node_modules/
