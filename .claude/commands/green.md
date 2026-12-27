@@ -24,7 +24,7 @@ Understand what needs to be implemented:
 
 Run tests to see current state:
 ```bash
-cd test_host && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 ### 2. Implement

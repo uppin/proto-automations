@@ -221,42 +221,41 @@ proto_automations_decompile --descriptor-set <path> [--in <pb>]    [--out <yaml>
 
 | Target | Status | Output | Location |
 |--------|--------|--------|----------|
-| C++ core + host tests | Shipped | `lib/proto_automations/compiler/` | CMake via `test_host/` |
+| C++ core + host tests | Shipped | `lib/proto_automations/compiler/` | Bazel via `test_host/` |
 | C ABI + host ABI tests | Shipped | `pa_compile`, `pa_decompile`, `pa_free_output` | `wasm/include/pa_compiler.h`, `wasm/src/pa_wasm.cpp` |
 | WASM + JS glue | Shipped | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` (build artifact, not committed) |
 | npm package | Shipped | `@proto-automations/compiler` | `wasm/` (`package.json`) |
-| Host CLI | Planned | `proto_automations_compile`, `proto_automations_decompile` | `tools/` (not yet wired in CMake) |
+| Host CLI | Planned | `proto_automations_compile`, `proto_automations_decompile` | `tools/` (not yet wired in Bazel) |
 
 The WASM build uses the Emscripten toolchain. The CLI and WASM builds share
 `lib/proto_automations/compiler/` and `wasm/src/pa_wasm.cpp` with no conditional code paths.
 
 Host Catch2 ABI tests link `pa_wasm.cpp` natively (same translation unit as WASM).
-CI: `.github/workflows/wasm-compiler.yml` runs host `ctest` and Vitest against an Emscripten build.
+CI: `.github/workflows/ci.yml` runs the host tests and Vitest against an Emscripten build.
 
 ## Build
 
-### Host ABI tests (standard CMake)
+### Host ABI tests
 
 ```sh
-cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 # Links pa_wasm.cpp for C ABI coverage (206+ tests including [abi] tag)
 ```
 
 ### Host CLI (planned)
 
 ```sh
-# Not yet implemented — future: test_host/build/proto_automations_compile
+# Not yet implemented
 ```
 
 ### WASM (Emscripten)
 
 ```sh
-# Requires: emcmake / emcc from Emscripten SDK
-cd wasm && emcmake cmake -B build -S . && cmake --build build
+./scripts/build_wasm.sh   # downloads the pinned Emscripten
 # Produces: wasm/dist/pa_compiler.wasm
 #           wasm/dist/pa_compiler.js
 
-cd wasm && npm ci && npm test   # Vitest (requires dist/ from emcmake build above)
+cd wasm && npm ci && npm test   # Vitest (requires dist/ from the build above)
 ```
 
 ## Error Model

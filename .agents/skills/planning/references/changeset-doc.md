@@ -39,7 +39,7 @@ Track implementation progress with checkboxes:
 - [ ] Write unit tests
 - [ ] Implement feature
 - [ ] Wire ProtoAutomations facade
-- [ ] Update CMakeLists.txt
+- [ ] Update BUILD.bazel (new targets only; sources and tests are globbed)
 ```
 
 #### 3. Files to Create / Modify
@@ -57,7 +57,6 @@ Track implementation progress with checkboxes:
 |------|--------|
 | `lib/.../engine.hpp` | Add new API |
 | `lib/.../engine.cpp` | Implementation |
-| `test_host/CMakeLists.txt` | Register new test file |
 ```
 
 #### 4. Design Decisions

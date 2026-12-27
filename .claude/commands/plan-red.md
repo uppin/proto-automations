@@ -24,7 +24,7 @@ For each acceptance test defined in changeset:
 2. **CRITICAL**: Fully implement test — not a placeholder
 3. Test should fail due to missing functionality
 4. Verify test fails for the right reason
-5. Add test files to `test_host/tests/` and register in `test_host/CMakeLists.txt`
+5. Add test files to `test_host/tests/` (`test_host/BUILD.bazel` picks them up)
 
 **MANDATORY — Present to user**:
 - List of all test titles created

@@ -8,16 +8,10 @@
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forEachSystem = f: nixpkgs.lib.genAttrs systems f;
 
-      # Analysis tooling only. The C/C++ compiler comes from the HOST:
-      # the host toolchain already builds the suite cleanly, and keeping the
-      # compiler off the Nix side avoids a glibc/libstdc++ ABI mismatch (Nix glibc
-      # loaded under the system loader SIGFPEs at startup). It also keeps `gcov`
-      # consistent with the compiler that produced the .gcda files, which
-      # lcov/gcovr require.
+      # Analysis tooling only. Bazel comes from the host, and downloads the C/C++
+      # compiler and its matching gcov itself (MODULE.bazel).
       toolchainFor = pkgs:
-        [ pkgs.cmake
-          pkgs.ninja
-          pkgs.lcov
+        [ pkgs.lcov
           pkgs.gcovr
           pkgs.python3
           pkgs.protobuf
@@ -56,25 +50,23 @@
           default = pkgs.mkShellNoCC {
             packages = toolchain;
             shellHook = ''
-              echo "proto-automations devShell (host compiler + Nix tools)"
+              echo "proto-automations devShell (Bazel toolchains + Nix tools)"
               ${pkgs.lib.optionalString isLinux ''
-              echo "  gcc=$(gcc -dumpversion)  gcov=$(gcov -dumpversion)  cmake=$(cmake --version | head -1 | cut -d' ' -f3)"
               echo "  tools: lcov gcovr valgrind perf flamegraph"
               ''}
               ${pkgs.lib.optionalString (!isLinux) ''
-              echo "  cmake=$(cmake --version | head -1 | cut -d' ' -f3)"
               echo "  tools: lcov gcovr"
               ''}
             '';
           };
         } // pkgs.lib.optionalAttrs isLinux {
-          # Valgrind deep pass: a CONSISTENT Nix toolchain (Nix gcc + Nix glibc +
-          # Nix libstdc++). The target must link Nix glibc so Valgrind can use Nix's
-          # glibc.debug symbols — mixing Nix glibc under the host loader SIGFPEs, and
-          # the host glibc is stripped (no libc6-dbg). leakcheck.sh --valgrind builds
-          # and runs inside this shell.
-          valgrind = pkgs.mkShell {
-            packages = [ pkgs.cmake pkgs.ninja pkgs.valgrind pkgs.glibc.debug ];
+          # Valgrind deep pass. Valgrind needs glibc's debug symbols and the host glibc
+          # is stripped (no libc6-dbg), so leakcheck.sh --valgrind starts the program
+          # with Nix's loader and glibc. libstdc++ is linked statically.
+          valgrind = pkgs.mkShellNoCC {
+            packages = [ pkgs.valgrind ];
+            PA_GLIBC = pkgs.glibc;
+            PA_GLIBC_DEBUG = pkgs.glibc.debug;
           };
         }
       );

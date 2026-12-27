@@ -1,0 +1,24 @@
+# No toolchain falls back to a compiler installed on the machine.
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+test --test_output=errors
+
+# The modes below instrument this project's code only, not nanopb, rapidyaml or Catch2.
+# asan and coverage need the Linux x86_64 gcc.
+
+build:asan --per_file_copt=lib/proto_automations/(core|compiler)/.*@-fsanitize=address,-fsanitize=undefined,-fno-omit-frame-pointer,-g
+build:asan --linkopt=-fsanitize=address,undefined --linkopt=-static-libasan --linkopt=-static-libubsan
+build:asan --strip=never
+# The runtime is linked statically: the link order check is for the shared one.
+test:asan --test_env=ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:verify_asan_link_order=0
+test:asan --test_env=UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+test:asan --test_env=LSAN_OPTIONS=suppressions=test_host/lsan.supp
+
+# gcov writes its data next to the object files, so they must be built outside the sandbox
+# (scripts/coverage.sh).
+build:coverage --per_file_copt=lib/proto_automations/(core|compiler)/.*@--coverage,-O0,-g
+build:coverage --linkopt=--coverage
+build:coverage --strategy=CppCompile=local
+
+build:profile --copt=-O2 --copt=-g --copt=-fno-omit-frame-pointer
+build:profile --strip=never

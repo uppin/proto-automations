@@ -1,0 +1,11 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+# Run from the repo root by example/spec/build_example_spec.py and demo_heltec/spec/build_demo_spec.py.
+[cc_binary(
+    name = name,
+    srcs = [name + ".cpp"],
+    deps = ["//lib/proto_automations:automation_spec"],
+) for name in [
+    "write_demo_spec",
+    "write_example_spec",
+]]

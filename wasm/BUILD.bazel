@@ -1,0 +1,28 @@
+load("@bazel_cc_hermetic//cc:defs.bzl", "emscripten_module")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "abi",
+    srcs = ["src/pa_wasm.cpp"],
+    hdrs = ["include/pa_compiler.h"],
+    copts = ["-fexceptions"],
+    includes = ["include"],
+    visibility = ["//test_host:__pkg__"],
+    deps = ["//lib/proto_automations:compiler"],
+)
+
+# pa_compiler.js and pa_compiler.wasm; scripts/build_wasm.sh copies them to wasm/dist.
+emscripten_module(
+    name = "pa_compiler",
+    linkopts = [
+        "-fexceptions",
+        "-sMODULARIZE=1",
+        "-sEXPORT_NAME=createPaCompilerModule",
+        "-sEXPORTED_FUNCTIONS=['_pa_compile','_pa_decompile','_pa_free_output','_malloc','_free']",
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','lengthBytesUTF8','stringToUTF8','HEAPU8']",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sFORCE_FILESYSTEM=0",
+    ],
+    target = "wasm32_emscripten",
+    deps = [":abi"],
+)

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# `bazel` on the runners is Bazelisk; it reads .bazelversion.
+jobs:
+  host:
+    name: host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Bazel downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos
+          key: bazel-repos-host-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock') }}
+
+      - name: Unit tests
+        run: bazel test //test_host/... //tools/...
+
+      - name: Unit tests with sanitizers
+        run: scripts/leakcheck.sh
+
+  wasm:
+    name: wasm (vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Bazel downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos
+          key: bazel-repos-wasm-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock') }}
+
+      - name: Build WASM module
+        run: scripts/build_wasm.sh
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: wasm/package-lock.json
+
+      - name: Vitest
+        run: |
+          cd wasm
+          npm ci
+          npm test
+
+  firmware:
+    name: firmware (ESP32)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Bazel downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazel/_bazel_runner/cache/repos
+          key: bazel-repos-firmware-${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock') }}
+
+      - name: Build example firmware
+        run: bazel build //example:firmware

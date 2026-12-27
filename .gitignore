@@ -1,16 +1,10 @@
 /tmp/
 tmp/
-test_host/build/
-# Dev tooling build dirs and reports
-test_host/build-coverage/
-test_host/build-asan/
-test_host/build-profile/
-test_host/build-valgrind/
+# Dev tooling reports
 reports/
 # Nix build symlinks and dev shell GC root
 result
 .nix-profile
-wasm/build/
 wasm/dist/
 wasm/node_modules/
 .worktrees/
@@ -23,3 +17,5 @@ wasm/node_modules/
 .vscode/ipch
 .vscode/settings.json
 .vscode/extensions.json
+# Bazel output symlinks
+/bazel-*

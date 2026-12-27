@@ -7,8 +7,9 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$REPO_ROOT/test_host"
-BUILD="$SRC/build-profile"
+cd "$REPO_ROOT"
+# BAZEL_STARTUP_OPTS: e.g. --nohome_rc
+read -r -a BAZEL <<< "bazel ${BAZEL_STARTUP_OPTS:-}"
 REPORTS="$REPO_ROOT/reports/profile"
 mkdir -p "$REPORTS"
 
@@ -28,14 +29,13 @@ if [ "$paranoid" -gt 2 ]; then
   echo "  Run once: sudo sysctl kernel.perf_event_paranoid=1" >&2
 fi
 
-cmake -B "$BUILD" -S "$SRC" -DPA_PROFILE=ON >/dev/null
-cmake --build "$BUILD" --target "$TARGET" -j
+"${BAZEL[@]}" build --config=profile "//test_host:$TARGET"
 
 DATA="$REPORTS/perf.data"
 if [ "$TARGET" = "pa_bench" ]; then
-  perf record --call-graph dwarf -o "$DATA" -- "$BUILD/pa_bench" "$ITERS"
+  perf record --call-graph dwarf -o "$DATA" -- "bazel-bin/test_host/pa_bench" "$ITERS"
 else
-  perf record --call-graph dwarf -o "$DATA" -- "$BUILD/unit_tests"
+  perf record --call-graph dwarf -o "$DATA" -- "bazel-bin/test_host/unit_tests"
 fi
 
 perf script -i "$DATA" | stackcollapse-perf.pl | flamegraph.pl > "$REPORTS/flame.svg"

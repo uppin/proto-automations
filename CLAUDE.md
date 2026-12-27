@@ -6,17 +6,18 @@
 
 | Action | Command | Notes |
 |--------|---------|-------|
-| Configure tests | `cmake -B build -S .` | Run from `test_host/` |
-| Build tests | `cmake --build build` | Run from `test_host/` |
-| Run tests | `ctest --test-dir build --output-on-failure` | Run from `test_host/` |
-| Run tests (direct) | `./build/unit_tests` | Run from `test_host/` |
+| Run tests | `bazel test //test_host/...` | Downloads its own compiler |
+| Run tests (direct) | `bazel-bin/test_host/unit_tests` | From the repo root, after a build; takes Catch2 arguments |
+| Sanitizers | `./scripts/leakcheck.sh` | Linux x86_64 |
+| Build WASM | `./scripts/build_wasm.sh` | Writes `wasm/dist/`; then `npm test` in `wasm/` |
+| Build firmware | `bazel build //example:firmware` | Classic ESP32 only |
 | Regen nanopb stubs | `./scripts/gen_nanopb.sh` | Needs `protoc` + `nanopb` |
 | Build example spec | `python3 example/spec/build_example_spec.py` | Regenerate example blob |
 
 One-liner from repo root:
 
 ```bash
-cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 ## Judgment Boundaries
@@ -73,8 +74,9 @@ For one-shot planning without execution, use `/plan-tdd-one-shot`.
 | `lib/proto_automations/generated/` | Nanopb output for `AutomationSpec` |
 | `lib/proto_automations/third_party/nanopb/` | Vendored nanopb runtime |
 | `lib/proto_automations/src/` | Arduino adapter (`ProtoAutomations.*`) |
-| `test_host/` | CMake + Catch2 host tests |
-| `example/` | Sample PlatformIO app (ESP32) |
+| `MODULE.bazel`, `.bazelrc` | Pinned toolchains and archives; `asan`, `coverage`, `profile` configs |
+| `test_host/` | Catch2 host tests |
+| `example/` | Sample app: Bazel for the classic ESP32, PlatformIO for S2 and C6 |
 
 ## Architecture
 

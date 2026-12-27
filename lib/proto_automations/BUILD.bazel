@@ -1,0 +1,67 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "nanopb",
+    srcs = glob(["third_party/nanopb/*.c"]),
+    hdrs = glob(["third_party/nanopb/*.h"]),
+    defines = [
+        "PB_ENABLE_MALLOC",
+        "PB_FIELD_32BIT",
+    ],
+    includes = ["third_party/nanopb"],
+)
+
+cc_library(
+    name = "automation_spec",
+    srcs = ["generated/automation_spec.pb.c"],
+    hdrs = ["generated/automation_spec.pb.h"],
+    includes = ["generated"],
+    deps = [":nanopb"],
+)
+
+cc_library(
+    name = "core",
+    srcs = glob(["core/src/*.cpp"]),
+    hdrs = glob(["core/include/**/*.hpp"]),
+    includes = ["core/include"],
+    deps = [":automation_spec"],
+)
+
+cc_library(
+    name = "rapidyaml",
+    srcs = ["third_party/rapidyaml/ryml_all.cpp"],
+    hdrs = ["third_party/rapidyaml/ryml_all.hpp"],
+    copts = [
+        "-fexceptions",
+        "-w",
+    ],
+    defines = ["RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS"],
+    includes = ["third_party/rapidyaml"],
+)
+
+# Host and WebAssembly only, never firmware.
+cc_library(
+    name = "compiler",
+    srcs = glob(["compiler/src/*.cpp"]),
+    hdrs = glob(["compiler/include/**/*.hpp"]),
+    copts = ["-fexceptions"],
+    includes = ["compiler/include"],
+    deps = [
+        ":automation_spec",
+        ":rapidyaml",
+    ],
+)
+
+# The Arduino facade.
+cc_library(
+    name = "arduino",
+    srcs = ["src/ProtoAutomations.cpp"],
+    hdrs = ["src/ProtoAutomations.h"],
+    includes = ["src"],
+    deps = [
+        ":core",
+        "@esp32_core//:core",
+    ],
+)

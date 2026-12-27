@@ -1,32 +1,30 @@
 # Dev Tooling: Coverage, Profiling, Leak Detection
 
-Reproducible, host-clean developer tooling via a Nix flake. The **host compiler
-(gcc 13.3)** builds the code; Nix supplies the analysis tools (lcov, gcovr,
-valgrind, perf, FlameGraph) so nothing extra is installed on the host.
+Bazel builds the code with a compiler it downloads itself; Nix supplies the analysis
+tools (lcov, gcovr, valgrind, perf, FlameGraph) so nothing extra is installed on the
+host. Bazel (or Bazelisk) must be on the `PATH`.
 
 Enter the shell with `nix develop`, or use the flake apps directly from the repo root.
-
-## Why host compiler + Nix tools
-
-The host already builds the suite cleanly. Pinning a Nix compiler instead caused a
-glibc/libstdc++ ABI mismatch (Nix glibc loaded under the system loader SIGFPEs at
-startup), and would also desync `gcov` from the compiler that produced the `.gcda`
-files. So the default shell uses `mkShellNoCC` (no Nix compiler) and the host gcc.
-The one exception is the Valgrind deep pass — see below.
+`leakcheck.sh` and `bench.sh` need no Nix tool and also run on their own.
 
 ## Build modes
 
-Opt-in CMake options (default OFF), each used in its own build dir:
+Configs in `.bazelrc`:
 
-| Option            | Purpose              | Build dir                   |
-|-------------------|----------------------|-----------------------------|
-| `-DPA_COVERAGE=ON`| gcov instrumentation | `test_host/build-coverage`  |
-| `-DPA_SANITIZE=ON`| ASan+UBSan+LSan      | `test_host/build-asan`      |
-| `-DPA_PROFILE=ON` | optimized + symbols  | `test_host/build-profile`   |
+| Config              | Purpose                                      |
+|---------------------|----------------------------------------------|
+| `--config=coverage` | gcov instrumentation                         |
+| `--config=asan`     | ASan+UBSan+LSan                              |
+| `--config=profile`  | optimized + symbols and frame pointers       |
 
-Normal `cmake -B build -S .` builds are unchanged. Flags ride an INTERFACE target
-(`pa_build_mode`) linked into the project libraries, so vendored code (nanopb,
-rapidyaml) stays uninstrumented.
+`coverage` and `asan` need the Linux x86_64 gcc. They instrument `core/` and `compiler/`
+only, so vendored code (nanopb, rapidyaml) stays uninstrumented.
+
+gcov writes its data next to the object files, so `coverage` compiles outside Bazel's
+sandbox, and `coverage.sh` reads the data with the gcov of the same gcc.
+
+If your `~/.bazelrc` breaks these builds, set `BAZEL_STARTUP_OPTS=--nohome_rc`: every
+script passes it to Bazel.
 
 ## Commands
 
@@ -42,13 +40,12 @@ Reports land in the git-ignored `reports/` directory.
 
 ## Leak detection notes
 
-- **Sanitizers** are the fast default and run with the host compiler. An LSan
+- **Sanitizers** are the fast default. An LSan
   suppression file (`test_host/lsan.supp`) silences one leak inside vendored
-  rapidyaml; `leakcheck.sh` wires it via `LSAN_OPTIONS`.
+  rapidyaml; the `asan` config wires it via `LSAN_OPTIONS`.
 - **Valgrind** needs glibc debug symbols. The host glibc is stripped (no
-  `libc6-dbg`), so the `--valgrind` path builds the target with a **consistent Nix
-  toolchain** (Nix gcc + Nix glibc + `glibc.debug`) in the `valgrind` devShell, where
-  Valgrind can resolve symbols. This is the only path that uses the Nix compiler.
+  `libc6-dbg`), so the `--valgrind` path starts the Bazel-built program with the loader
+  and glibc of the Nix `valgrind` devShell, where Valgrind can resolve symbols.
 
 ## Profiling notes
 
