@@ -8,27 +8,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def main() -> int:
-    cc = os.environ.get("CXX", "g++")
-    tmp = "/tmp/write_example_spec.bin"
-    cmd = [
-        cc,
-        "-std=c++17",
-        "-I",
-        os.path.join(ROOT, "lib/proto_automations/generated"),
-        "-I",
-        os.path.join(ROOT, "lib/proto_automations/third_party/nanopb"),
-        "-DPB_FIELD_32BIT",
-        "-DPB_ENABLE_MALLOC",
-        os.path.join(ROOT, "tools/write_example_spec.cpp"),
-        os.path.join(ROOT, "lib/proto_automations/generated/automation_spec.pb.c"),
-        os.path.join(ROOT, "lib/proto_automations/third_party/nanopb/pb_encode.c"),
-        os.path.join(ROOT, "lib/proto_automations/third_party/nanopb/pb_decode.c"),
-        os.path.join(ROOT, "lib/proto_automations/third_party/nanopb/pb_common.c"),
-        "-o",
-        tmp,
-    ]
-    subprocess.check_call(cmd, cwd=ROOT)
-    subprocess.check_call([tmp], cwd=ROOT)
+    target = "//tools:write_example_spec"
+    # BAZEL_STARTUP_OPTS: e.g. --nohome_rc
+    bazel = ["bazel", *os.environ.get("BAZEL_STARTUP_OPTS", "").split()]
+    subprocess.check_call([*bazel, "build", target], cwd=ROOT)
+    subprocess.check_call([os.path.join(ROOT, "bazel-bin/tools/write_example_spec")], cwd=ROOT)
     spec_dir = os.path.join(ROOT, "example/spec")
     subprocess.check_call(
         ["xxd", "-i", "example_spec.pb", "example_spec.pb.h"],

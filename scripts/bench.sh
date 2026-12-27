@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Build and run the pa_bench hot-path harness for rough timing (no perf).
 #   [N]   iteration count (default 2000000)
-# Run inside `nix develop` (or via `nix run .#bench`).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$REPO_ROOT/test_host"
-BUILD="$SRC/build-profile"
+cd "$REPO_ROOT"
+# BAZEL_STARTUP_OPTS: e.g. --nohome_rc
+read -r -a BAZEL <<< "bazel ${BAZEL_STARTUP_OPTS:-}"
 ITERS="${1:-2000000}"
 
-cmake -B "$BUILD" -S "$SRC" -DPA_PROFILE=ON >/dev/null
-cmake --build "$BUILD" --target pa_bench -j >/dev/null
-"$BUILD/pa_bench" "$ITERS"
+"${BAZEL[@]}" build --config=profile //test_host:pa_bench
+bazel-bin/test_host/pa_bench "$ITERS"

@@ -12,15 +12,11 @@
       "Bash(open *)",
       "Bash(git *)",
       "Bash(gh *)",
-      "Bash(cmake *)",
-      "Bash(ctest *)",
       "Bash(make *)",
       "Bash(python *)",
       "Bash(python3 *)",
       "Bash(g++ *)",
       "Bash(protoc *)",
-      "Bash(./build/unit_tests)",
-      "Bash(./build/unit_tests *)",
       "Bash(./scripts/gen_nanopb.sh)"
     ],
     "deny": [

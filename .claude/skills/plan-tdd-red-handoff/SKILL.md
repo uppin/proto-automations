@@ -35,7 +35,7 @@ These are high-level tests that validate the PRD's acceptance criteria and the c
 Before writing any new tests, run the existing test suite to establish a baseline:
 
 ```bash
-cd test_host && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 Record any pre-existing failures — these are not caused by this changeset and should be documented separately in the changeset (Step 13). This prevents confusion during `/green` when a test fails but isn't related to the new feature.
@@ -49,7 +49,7 @@ For each acceptance test defined in the changeset (Step 5):
 3. **Fully implement the test** — complete setup, execution, and assertions. Not a placeholder or skeleton.
 4. Test names should describe behavior, not implementation details
 5. Tests should define the public API through usage — show how the feature should be called
-6. Register new test files in `test_host/CMakeLists.txt`
+6. Add new test files to `test_host/tests/` (`test_host/BUILD.bazel` picks them up)
 
 What makes a good acceptance test:
 - It validates a requirement from the PRD or changeset scope

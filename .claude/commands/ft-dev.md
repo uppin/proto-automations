@@ -33,7 +33,7 @@ For each acceptance test in changeset:
 3. Test should fail due to missing functionality (GOOD!)
 4. Verify test fails for the right reason
 5. If tests are passing, they are not verifying anything new — remove them
-6. Add test files to `test_host/tests/` and register in `test_host/CMakeLists.txt`
+6. Add test files to `test_host/tests/` (`test_host/BUILD.bazel` picks them up)
 
 **After creating tests, present to user**:
 - List of all test titles created
@@ -61,7 +61,7 @@ As work progresses:
 ### 6. Run All Tests
 
 ```bash
-cd test_host && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 Ensure all tests pass before considering feature complete.

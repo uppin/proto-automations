@@ -59,7 +59,7 @@ Analyzes code changes to identify risks and issues in test infrastructure, produ
 ### Build Validation
 
 ```bash
-cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 Report:

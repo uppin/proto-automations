@@ -9,20 +9,16 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 cd "$REPO_ROOT"
 
-echo "Checking CMake…"
-if ! command -v cmake &> /dev/null; then
-  echo "Error: CMake not found in PATH" >&2
-  echo "Install: brew install cmake (macOS) or apt install cmake (Linux)" >&2
+echo "Checking Bazel…"
+if ! command -v bazel &> /dev/null; then
+  echo "Error: bazel not found in PATH" >&2
+  echo "Install Bazelisk: brew install bazelisk (macOS) or https://github.com/bazelbuild/bazelisk/releases" >&2
   exit 1
 fi
-echo "  cmake $(cmake --version 2>&1 | head -1)"
 
-echo "Verifying build (host tests)…"
-cd test_host
-cmake -B build -S . --log-level=ERROR
-cmake --build build --parallel
-
-echo "Running tests…"
-ctest --test-dir build --output-on-failure
+echo "Building and running host tests…"
+# BAZEL_STARTUP_OPTS: e.g. --nohome_rc
+# shellcheck disable=SC2086
+bazel ${BAZEL_STARTUP_OPTS:-} test //test_host/...
 
 echo "✓ Worktree setup complete"

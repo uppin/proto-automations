@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-27 — Bazel replaces CMake
+
+Host tests, the WASM module, the spec generators and the classic ESP32 firmware build with Bazel and compilers pinned in `MODULE.bazel`.
+
+- **Toolchains** — [bazel-cc-hermetic](https://github.com/mantasindrasius/bazel-cc-hermetic): gcc 14 on Linux x86_64, zig on macOS, Emscripten 7.0.5 for WASM (was 3.1.57), Espressif gcc 8.4 for the ESP32
+- **WASM** — `scripts/build_wasm.sh` writes `wasm/dist/`; `HEAPU8` is now exported explicitly, because Emscripten no longer does it by default
+- **Firmware** — `//example:firmware` for the WEMOS D1 MINI ESP32 (Arduino core 2.0.14). S2, C6 and `demo_heltec` (S3) stay on PlatformIO
+- **Dev tooling** — `asan`, `coverage` and `profile` configs in `.bazelrc` replace the `PA_*` CMake options; the scripts keep their arguments
+- **Catch2** — 3.9.1 (was 3.5.2), which loads in Bazel 9
+- **CI** — `ci.yml` replaces `wasm-compiler.yml`, runs on every PR, and adds sanitizers and the firmware
+
+**Files removed**: `test_host/CMakeLists.txt`, `wasm/CMakeLists.txt`
+
 ## 2026-06-16 — Behavior Tree Runtime: status-driven hierarchical control (core)
 
 A behavior-tree execution layer complementing the flat reactive `Trigger` model — the foundation for autonomous-drone arbitration (reactive priority trees that preempt a running maneuver when a higher-priority safety guard fires). Covers Gaps 1 (tri-state status), 2 (composites), 3 (action lifecycle) & 7 (decorators) from the [gap analysis](dev/1-WIP/behavior-trees-gap-analysis.md).

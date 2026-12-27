@@ -1,0 +1,27 @@
+load("@bazel_arduino_framework//arduino:defs.bzl", "arduino_project")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+exports_files(["esp32_core.BUILD"])
+
+cc_library(
+    name = "spec",
+    hdrs = ["spec/example_spec.pb.h"],
+    includes = ["spec"],
+)
+
+# The WEMOS D1 MINI ESP32 (platformio.ini: esp32_d1_mini).
+arduino_project(
+    name = "firmware",
+    srcs = ["src/main.cpp"],
+    boot_app0 = "@esp32_core//:tools/partitions/boot_app0.bin",
+    bootloader = "@esp32_core//:tools/sdk/esp32/bin/bootloader_dio_40m.elf",
+    core = "@esp32_core//:core",
+    flash_freq = "40m",
+    flash_mode = "dio",
+    partitions_csv = "@esp32_core//:tools/partitions/default.csv",
+    target = "esp32",
+    deps = [
+        ":spec",
+        "//lib/proto_automations:arduino",
+    ],
+)

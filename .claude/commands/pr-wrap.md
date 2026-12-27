@@ -43,7 +43,7 @@ Fix issues or document them with a clear rationale for deferral.
 ### 4. Run Full Test Suite
 
 ```bash
-cd test_host && cmake -B build -S . && cmake --build build && ctest --test-dir build --output-on-failure
+bazel test //test_host/...
 ```
 
 **Do not proceed with failing tests.**

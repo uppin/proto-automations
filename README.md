@@ -111,22 +111,20 @@ Metrics accumulate in internal `Metrics` structs (zero state tree overhead per o
 | [`lib/proto_automations/generated/`](lib/proto_automations/generated/) | Nanopb output for `AutomationSpec` only |
 | [`lib/proto_automations/third_party/rapidyaml/`](lib/proto_automations/third_party/rapidyaml/) | Vendored rapidyaml v0.13.0 (MIT) — used by compiler only |
 | [`proto/proto_automations_options.proto`](proto/proto_automations_options.proto) | `(proto_automations.msg_id)` MessageOptions extension |
-| [`lib/proto_automations/third_party/nanopb/`](lib/proto_automations/third_party/nanopb/) | Vendored nanopb runtime for CMake tests |
+| [`lib/proto_automations/third_party/nanopb/`](lib/proto_automations/third_party/nanopb/) | Vendored nanopb runtime |
 | [`lib/proto_automations/src/ProtoAutomations.*`](lib/proto_automations/src/) | Arduino adapter (`millis`, handler/`emit` `std::function`) |
-| [`test_host/`](test_host/) | CMake + Catch2 host tests |
+| [`test_host/`](test_host/) | Catch2 host tests |
 | [`example/`](example/) | Sample PlatformIO app |
 
 ## Host tests
 
 ```bash
-cd test_host
-cmake -B build -S .
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/unit_tests
+bazel test //test_host/...
 ```
 
-Uses **Catch2** (via FetchContent) and defines **`PB_FIELD_32BIT`** and **`PB_ENABLE_MALLOC`** (nanopb dynamic allocation for `FT_POINTER` fields).
+[Bazelisk](https://github.com/bazelbuild/bazelisk) is all you need: the compilers (gcc on Linux x86_64, zig on macOS) are pinned in [`MODULE.bazel`](MODULE.bazel) and downloaded through [bazel-cc-hermetic](https://github.com/mantasindrasius/bazel-cc-hermetic).
+
+Uses **Catch2** and defines **`PB_FIELD_32BIT`** and **`PB_ENABLE_MALLOC`** (nanopb dynamic allocation for `FT_POINTER` fields).
 
 ## YAML Compiler
 
@@ -197,6 +195,13 @@ Field allocation types are controlled by [`proto/automation_spec.options`](proto
 - Depends on **`nanopb/Nanopb`** and **`lib_extra_dirs = ../lib/proto_automations`**
 - Embeds [`example/spec/example_spec.pb`](example/spec/example_spec.pb) (C header via [`example/spec/example_spec.pb.h`](example/spec/example_spec.pb.h))
 - Toggles inbound **bool field tag 1** every 4s and triggers `on_enabled_edge` on **rising edge**
+
+The classic ESP32 (`esp32_d1_mini`) also builds with Bazel, through [bazel-arduino-framework](https://github.com/mantasindrasius/bazel-arduino-framework), which does not support the S2, S3 and C6 yet:
+
+```bash
+bazel build //example:firmware          # bazel-bin/example/firmware.bin
+bazel run //example:firmware_upload     # flash it over serial
+```
 
 Regenerate the blob and header:
 
