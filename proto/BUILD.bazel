@@ -1,0 +1,18 @@
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# `import "proto_automations_options.proto";` in a consumer's .proto, for
+# `option (proto_automations.msg_id) = N;`.
+proto_library(
+    name = "proto_automations_options_proto",
+    srcs = ["proto_automations_options.proto"],
+    strip_import_prefix = "/proto",
+    deps = ["@protobuf//:descriptor_proto"],
+)
+
+proto_library(
+    name = "automation_spec_proto",
+    srcs = ["automation_spec.proto"],
+    strip_import_prefix = "/proto",
+)

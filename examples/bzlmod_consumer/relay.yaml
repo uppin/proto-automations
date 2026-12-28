@@ -1,0 +1,20 @@
+name: supercap_relay
+messages:
+  - id: Supercap
+    fields:
+      - { tag: volts, kind: double }
+root: Supercap
+
+named:
+  charged: { ge: [volts, { double: 15.0 }] }
+  drained: { lt: [volts, { double: 10.0 }] }
+
+triggers:
+  - when: { ref: charged }
+    fire: edge
+    do:
+      - call: relay_on
+  - when: { ref: drained }
+    fire: edge
+    do:
+      - call: relay_off

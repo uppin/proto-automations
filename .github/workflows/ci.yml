@@ -25,6 +25,9 @@ jobs:
       - name: Unit tests
         run: bazel test //test_host/... //tools/...
 
+      - name: Consumer module (bzlmod dependency, gnu++11 toolchain)
+        run: cd examples/bzlmod_consumer && bazel test //...
+
       - name: Unit tests with sanitizers
         run: scripts/leakcheck.sh
 

@@ -1,0 +1,8 @@
+syntax = "proto3";
+package consumer;
+import "proto_automations_options.proto";
+
+message Supercap {
+  option (proto_automations.msg_id) = 1;
+  double volts = 1;
+}
