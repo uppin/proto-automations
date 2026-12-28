@@ -32,3 +32,12 @@ cc_binary(
     includes = ["tests"],
     deps = ["//lib/proto_automations:core"],
 )
+
+filegroup(
+    name = "fixtures",
+    srcs = glob([
+        "fixtures/*.descset",
+        "fixtures/*.yaml",
+    ]),
+    visibility = ["//tools:__pkg__"],
+)

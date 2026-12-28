@@ -1,0 +1,39 @@
+load("@proto_automations//proto:defs.bzl", "proto_automations_descriptor_set")
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+proto_library(
+    name = "relay_proto",
+    srcs = ["relay.proto"],
+    deps = ["@proto_automations//proto:proto_automations_options_proto"],
+)
+
+proto_automations_descriptor_set(
+    name = "relay_descset",
+    files = ["relay.proto"],
+    proto = ":relay_proto",
+)
+
+# The spec embedded in the firmware or loaded by the test: YAML + descriptor set -> AutomationSpec bytes.
+genrule(
+    name = "relay_spec",
+    srcs = [
+        "relay.yaml",
+        ":relay_descset",
+    ],
+    outs = ["relay.pb"],
+    cmd = "$(location @proto_automations//tools:proto_automations_compile) " +
+          "--descriptor-set $(location :relay_descset) --in $(location relay.yaml) --out $@",
+    tools = ["@proto_automations//tools:proto_automations_compile"],
+)
+
+cc_test(
+    name = "relay_rule_test",
+    srcs = ["relay_rule_test.cpp"],
+    # The public headers are C++17 (<variant>), so code that includes them is too; proto_automations'
+    # own sources get -std=gnu++17 from its BUILD files.
+    copts = ["-std=gnu++17"],
+    data = [":relay_spec"],
+    env = {"RELAY_SPEC": "$(rootpath :relay_spec)"},
+    deps = ["@proto_automations//lib/proto_automations:core"],
+)

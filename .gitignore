@@ -19,3 +19,4 @@ wasm/node_modules/
 .vscode/extensions.json
 # Bazel output symlinks
 /bazel-*
+examples/bzlmod_consumer/bazel-*

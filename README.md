@@ -243,3 +243,49 @@ python3 demo_heltec/spec/build_demo_spec.py
 
 - Full compatibility with `google.protobuf.FileDescriptorProto`.
 - Packed repeated fields, protobuf `map`, `oneof`, enums as first-class automation operands.
+
+## Using it from another Bazel module
+
+```starlark
+bazel_dep(name = "proto_automations", version = "0.0.0")
+git_override(
+    module_name = "proto_automations",
+    remote = "https://github.com/uppin/proto-automations.git",
+    commit = "<sha>",
+)
+```
+
+Register your own C++ toolchains: this module's toolchains and its test, wasm and example dependencies are
+`dev_dependency`, so they are not applied to you. The libraries compile as `-std=gnu++17` whatever your
+toolchain defaults to. Your own code that includes its headers needs `-std=gnu++17` too (they use `<variant>`).
+
+Depend on `@proto_automations//lib/proto_automations:core` (portable, no Arduino), not `:arduino`, unless you
+build the Arduino facade (`:arduino` needs the `esp32_core` archive).
+
+Embed a spec by compiling it at build time with the host CLI. Your `.proto` imports
+`proto_automations_options.proto` for `option (proto_automations.msg_id) = N;`:
+
+```starlark
+load("@proto_automations//proto:defs.bzl", "proto_automations_descriptor_set")
+
+proto_library(
+    name = "relay_proto",
+    srcs = ["relay.proto"],
+    deps = ["@proto_automations//proto:proto_automations_options_proto"],
+)
+
+proto_automations_descriptor_set(name = "relay_descset", proto = ":relay_proto", files = ["relay.proto"])
+
+genrule(
+    name = "relay_spec",
+    srcs = ["relay.yaml", ":relay_descset"],
+    outs = ["relay.pb"],
+    cmd = "$(location @proto_automations//tools:proto_automations_compile) " +
+          "--descriptor-set $(location :relay_descset) --in $(location relay.yaml) --out $@",
+    tools = ["@proto_automations//tools:proto_automations_compile"],
+)
+```
+
+The descriptor-set rule runs `protoc`; build it from a prebuilt binary rather than from source with `--@protobuf//bazel/toolchains:prefer_prebuilt_protoc` and `--incompatible_enable_proto_toolchain_resolution`.
+
+`examples/bzlmod_consumer/` is a complete module doing this; CI builds and tests it.

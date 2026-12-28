@@ -8,7 +8,7 @@ Authoring an `AutomationSpec` today requires writing C++ that manipulates nanopb
 
 1. Lives outside `proto-automations` — not available to C++ consumers.
 2. Requires manually-supplied `Bindings` (name → tag number maps) — error-prone and duplicates information already in `.proto` files.
-3. Had no WASM target — addressed by `wasm/` + `@proto-automations/compiler` (host CLI still pending).
+3. Had no WASM target — addressed by `wasm/` + `@proto-automations/compiler` (host CLI in `tools/`).
 
 ## Solution
 
@@ -225,7 +225,7 @@ proto_automations_decompile --descriptor-set <path> [--in <pb>]    [--out <yaml>
 | C ABI + host ABI tests | Shipped | `pa_compile`, `pa_decompile`, `pa_free_output` | `wasm/include/pa_compiler.h`, `wasm/src/pa_wasm.cpp` |
 | WASM + JS glue | Shipped | `pa_compiler.wasm`, `pa_compiler.js` | `wasm/dist/` (build artifact, not committed) |
 | npm package | Shipped | `@proto-automations/compiler` | `wasm/` (`package.json`) |
-| Host CLI | Planned | `proto_automations_compile`, `proto_automations_decompile` | `tools/` (not yet wired in Bazel) |
+| Host CLI | Shipped | `proto_automations_compile`, `proto_automations_decompile` | `//tools:proto_automations_compile`, `//tools:proto_automations_decompile` |
 
 The WASM build uses the Emscripten toolchain. The CLI and WASM builds share
 `lib/proto_automations/compiler/` and `wasm/src/pa_wasm.cpp` with no conditional code paths.
@@ -242,11 +242,16 @@ bazel test //test_host/...
 # Links pa_wasm.cpp for C ABI coverage (206+ tests including [abi] tag)
 ```
 
-### Host CLI (planned)
+### Host CLI
 
 ```sh
-# Not yet implemented
+bazel build //tools:proto_automations_compile //tools:proto_automations_decompile
+bazel-bin/tools/proto_automations_compile --descriptor-set button.descset --in button.yaml --out button.pb
 ```
+
+An invalid spec exits non-zero with the compiler's message on stderr. Tests: `//tools:cli_test`.
+
+From another Bazel module the same targets are used in a genrule; see the README and `examples/bzlmod_consumer/`.
 
 ### WASM (Emscripten)
 
